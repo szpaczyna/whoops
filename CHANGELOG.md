@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.6](https://github.com/szpaczyna/whoops/compare/v1.3.5...v1.3.6) (2026-12-04)
+
+
+### Miscellaneous
+
+* **ci:** list ghcr image in release notes ([#55](https://github.com/szpaczyna/whoops/issues/55)) ([4ecba70](https://github.com/szpaczyna/whoops/commit/4ecba702111dea183e0638f559af1f43a9abcfc8))
+* **deps:** update dependency cryptography to v51 ([ac6f0fc](https://github.com/szpaczyna/whoops/commit/ac6f0fc87755af48caeefdb753ac41c79f78134e))
+
 ## [1.3.5](https://github.com/szpaczyna/whoops/compare/v1.3.4...v1.3.5) (2026-11-21)
 
 
