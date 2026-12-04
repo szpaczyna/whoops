@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.7](https://github.com/szpaczyna/whoops/compare/v1.3.6...v1.3.7) (2026-12-04)
+
+
+### Miscellaneous
+
+* **renovate:** add patch label for runtime dependency updates ([f96b4f8](https://github.com/szpaczyna/whoops/commit/f96b4f846cb75a0a348688246f7f1575d28697de))
+
 ## [1.3.6](https://github.com/szpaczyna/whoops/compare/v1.3.5...v1.3.6) (2026-12-04)
 
 
