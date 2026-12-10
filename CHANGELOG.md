@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.8](https://github.com/szpaczyna/whoops/compare/v1.3.7...v1.3.8) (2026-12-10)
+
+
+### Miscellaneous
+
+* **deps:** update dependency sqlalchemy to v2.1.10 ([#60](https://github.com/szpaczyna/whoops/issues/60)) ([4f19d1c](https://github.com/szpaczyna/whoops/commit/4f19d1cf3bb1165db8caec0b1c55e85a48026b4e))
+* **deps:** update python docker tag to v3.15.3 ([64c5e58](https://github.com/szpaczyna/whoops/commit/64c5e58c6cfeba00900f80bc11bb553966472871))
+
 ## [1.3.7](https://github.com/szpaczyna/whoops/compare/v1.3.6...v1.3.7) (2026-12-04)
 
 
