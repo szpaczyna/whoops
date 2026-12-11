@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/szpaczyna/whoops/compare/v1.4.2...v1.5.0) (2026-12-11)
+
+
+### Features
+
+* explain authorization and import errors in logs and the UI ([#75](https://github.com/szpaczyna/whoops/issues/75)) ([db9e12c](https://github.com/szpaczyna/whoops/commit/db9e12c1a41cafb0d46c3099b9d6d9e8f92c7811))
+
 ## [1.4.2](https://github.com/szpaczyna/whoops/compare/v1.4.1...v1.4.2) (2026-12-11)
 
 
