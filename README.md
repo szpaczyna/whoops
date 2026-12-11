@@ -29,7 +29,7 @@ Whoops is a simple Flask application that imports your Whoop data into a Postgre
 
 `docker-compose.yml` in the repository root runs Whoops, PostgreSQL and Grafana with both dashboards provisioned. Every port listens on `127.0.0.1` only.
 
-1. Register `http://localhost:5000/callback` as a redirect URL of your Whoop app.
+1. Register `http://localhost:5001/callback` as a redirect URL of your Whoop app.
 2. Copy `.env.example` to `.env` and fill in `CLIENT_ID`, `CLIENT_SECRET` and `SECRET_KEY`.
 3. Start the stack:
 
@@ -37,10 +37,10 @@ Whoops is a simple Flask application that imports your Whoop data into a Postgre
    docker compose up -d
    ```
 
-4. Open <http://localhost:5000/authorize>, then click **Import Now** on <http://localhost:5000>.
+4. Open <http://localhost:5001/authorize>, then click **Import Now** on <http://localhost:5001>.
 5. Open <http://localhost:3000> and log in as `admin` / `whoops`. The dashboards are in the **Whoop** folder.
 
-On macOS, the AirPlay Receiver listens on port 5000 and answers `localhost:5000` with `403 Forbidden`. Turn it off in System Settings → General → AirDrop & Handoff, or set `WHOOPS_PORT` to another port and change `REDIRECT_URI` and the Whoop app to match.
+The stack publishes Whoops on port 5001 because the macOS AirPlay Receiver holds port 5000. To use another port, set `WHOOPS_PORT` and register the matching redirect URL in the Whoop app.
 
 To remove the stack together with its data:
 
@@ -57,8 +57,8 @@ Set these in `.env` before the first start:
 | `POSTGRES_PASSWORD` | `whoops` | PostgreSQL user `whoops`, used by Whoops |
 | `GRAFANA_DB_PASSWORD` | `grafana` | Read-only `grafana` database user for the datasource |
 | `GRAFANA_ADMIN_PASSWORD` | `whoops` | Grafana `admin` login |
-| `REDIRECT_URI` | `http://localhost:5000/callback` | OAuth redirect, must match the Whoop app |
-| `WHOOPS_PORT` | `5000` | Whoops web UI and API |
+| `REDIRECT_URI` | `http://localhost:<WHOOPS_PORT>/callback` | OAuth redirect, must match the Whoop app |
+| `WHOOPS_PORT` | `5001` | Whoops web UI and API |
 | `POSTGRES_PORT` | `5432` | PostgreSQL, for your own SQL clients |
 | `GRAFANA_PORT` | `3000` | Grafana |
 
