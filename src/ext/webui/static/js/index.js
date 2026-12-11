@@ -56,6 +56,32 @@ function pad(value) {
   return String(value).padStart(2, "0");
 }
 
+function renderAuthorization(authorization) {
+  const container = document.getElementById("auth-alert");
+  container.replaceChildren();
+  if (!authorization || authorization.ok) return;
+
+  const div = document.createElement("div");
+  div.className = "alert alert-warning mt-2";
+  div.role = "alert";
+  div.append(
+    authorization.reason
+      ? `Whoop rejected the saved token (${authorization.reason}). Imports stop until you `
+      : "Whoops is not authorized with Whoop yet. ",
+  );
+  const link = document.createElement("a");
+  link.href = "/authorize";
+  link.className = "alert-link";
+  link.textContent = authorization.reason ? "authorize again" : "Authorize";
+  div.append(link, ".");
+  container.append(div);
+}
+
+function renderLastError(lastError) {
+  document.getElementById("last-error").textContent = lastError ?? "";
+  document.getElementById("last-error-item").style.display = lastError ? "" : "none";
+}
+
 function renderSchedule(schedule, prefill) {
   const label = document.getElementById("schedule-label");
   const unscheduleBtn = document.getElementById("unschedule-button");
@@ -82,8 +108,10 @@ async function fetchImportStatus({ prefill = false } = {}) {
     return;
   }
 
-  const { backlog, last_status, schedule } = result.data;
+  const { backlog, last_status, last_error, authorization, schedule } = result.data;
   renderSchedule(schedule, prefill);
+  renderAuthorization(authorization);
+  renderLastError(last_error);
 
   const backlogBadge = document.getElementById("backlog-badge");
   const statusBadge = document.getElementById("status-badge");

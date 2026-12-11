@@ -34,6 +34,29 @@ def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
+class TokenRefreshError(requests.HTTPError):
+    """Whoop rejected the refresh token, so the user has to authorize again."""
+
+
+def describe_error(exc: requests.RequestException) -> str:
+    """One line for logs and the UI. Never includes the request body, which carries the client secret."""
+    response = exc.response
+    if response is None:
+        return f"{type(exc).__name__}: {exc}"[:200]
+    where = ""
+    if response.request is not None:
+        where = f" from {response.request.method} {urllib.parse.urlsplit(response.request.url).path}"
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if isinstance(body, dict):
+        detail = ": ".join(str(body[k]) for k in ("error", "error_description", "message") if body.get(k))
+    else:
+        detail = response.text.strip()
+    return f"{response.status_code}{where}" + (f": {detail[:200]}" if detail else "")
+
+
 class WhoopClient:
     def __init__(
         self,
@@ -46,6 +69,7 @@ class WhoopClient:
         self.tokens: Dict = {}
         self.refreshed_at: datetime = _utcnow()
         self.on_refresh = on_refresh
+        self.auth_error: Optional[str] = None
         # WHOOP rotates refresh tokens, so two concurrent refreshes would invalidate each other.
         self._lock = threading.RLock()
 
@@ -60,6 +84,7 @@ class WhoopClient:
         with self._lock:
             self.tokens = tokens
             self.refreshed_at = _utcnow()
+            self.auth_error = None
 
     def needs_refresh(self) -> bool:
         """Check if the token expires within REFRESH_MARGIN."""
@@ -79,8 +104,15 @@ class WhoopClient:
                 scope="offline",
             )
 
-            self.tokens = self._post_token_request(params)
+            try:
+                self.tokens = self._post_token_request(params)
+            except requests.HTTPError as e:
+                if e.response is not None and 400 <= e.response.status_code < 500:
+                    self.auth_error = describe_error(e)
+                    raise TokenRefreshError(self.auth_error, response=e.response) from e
+                raise
             self.refreshed_at = _utcnow()
+            self.auth_error = None
 
             if self.on_refresh:
                 self.on_refresh(self)

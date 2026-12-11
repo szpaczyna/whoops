@@ -45,6 +45,7 @@ def create_app():
 
     app.config["ImportQueue"] = deque()
     app.config["LastImportStatus"] = ImportStatus.NOT_STARTED
+    app.config["LastImportError"] = None
 
     app.config["WhoopClient"] = WhoopClient(
         os.getenv("CLIENT_ID", ""),

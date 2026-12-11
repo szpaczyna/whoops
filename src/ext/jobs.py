@@ -9,6 +9,7 @@ from src.ext.database import upsert_all
 from src.models import WhoopCycle, WhoopRecovery, WhoopSleep, WhoopWorkout
 from src.models.schedule import load_schedule
 from src.utils import ImportStatus, ImportTask
+from src.whoop import TokenRefreshError, describe_error
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,10 @@ def refresh_token_job(app):
     try:
         if whoop_client.ensure_fresh_token():
             logger.info("Token refreshed successfully.")
-    except requests.HTTPError:
-        logger.error("Manual authorization required. Visit /authorize.")
+    except TokenRefreshError as e:
+        logger.error("Whoop rejected the token refresh (%s). Authorize again at /authorize.", e)
+    except requests.RequestException as e:
+        logger.warning("Token refresh failed, retrying in 5 minutes: %s", describe_error(e))
 
 
 def fill_backlog(app, start=None):
@@ -74,7 +77,8 @@ def _refresh_after_401(app) -> bool:
     try:
         app.config["WhoopClient"].refresh_token()
         return True
-    except requests.RequestException:
+    except requests.RequestException as e:
+        logger.warning("Token refresh after a 401 failed: %s", describe_error(e))
         return False
 
 
@@ -84,10 +88,11 @@ def _import_worker(app):
     if not import_queue:
         return
 
-    logger.info(f"Import queue size: {len(import_queue)}")
-
     task = import_queue.popleft()
+    name = task.model.__name__
+    logger.info("Importing %s (%d more queued)", name, len(import_queue))
     status = ImportStatus.STARTED
+    error = None
 
     try:
         result, fetch_skipped = task.callable(start=task.start)
@@ -101,59 +106,70 @@ def _import_worker(app):
             status = ImportStatus.SKIPPED
             logger.warning(
                 "%s import completed with skipped records (fetched=%d, written=%d, skipped=%d)",
-                task.model.__name__,
+                name,
                 fetched,
                 written,
                 skipped,
             )
         else:
-            logger.info(f"{task.model.__name__} imported successfully ({len(result)})")
+            logger.info("%s imported successfully (%d)", name, len(result))
             status = ImportStatus.SUCCESS
 
+    except TokenRefreshError as e:
+        error = str(e)
+        logger.error("%s import stopped: Whoop rejected the token refresh (%s). Authorize again at /authorize.", name, e)
+        status = ImportStatus.UNAUTHORIZED
+        import_queue.clear()
+
     except requests.HTTPError as e:
+        error = describe_error(e)
         status_code = getattr(e.response, "status_code", None)
 
         if status_code == 401:
             if not task.retried_after_401 and _refresh_after_401(app):
-                logger.warning(f"Unauthorized during {task.model.__name__} import, token refreshed, re-queueing task")
+                logger.warning("%s import got 401 (%s), token refreshed, retrying", name, error)
+                error = None
                 import_queue.appendleft(dataclasses.replace(task, retried_after_401=True))
             else:
-                logger.exception("Unauthorized error")
+                logger.error("%s import stopped: %s. Authorize again at /authorize.", name, error)
                 status = ImportStatus.UNAUTHORIZED
                 import_queue.clear()
         elif status_code == 429:
-            logger.exception("Rate limit hit, re-queueing task")
+            logger.warning("%s import rate-limited (%s), re-queued", name, error)
             status = ImportStatus.RATE_LIMIT
             if task not in import_queue:
                 import_queue.append(task)
         elif status_code is not None and 500 <= status_code < 600:
-            logger.exception("Server error, re-queueing task")
+            logger.warning("%s import failed on the Whoop side (%s), re-queued", name, error)
             status = ImportStatus.SERVER_ERROR
             if task not in import_queue:
                 import_queue.append(task)
         else:
-            logger.exception("Unexpected HTTP error")
+            logger.error("%s import failed: %s", name, error)
             status = ImportStatus.UNEXPECTED_ERROR
 
-    except requests.ConnectionError:
-        logger.exception("Connection error, re-queueing task")
+    except requests.ConnectionError as e:
+        error = describe_error(e)
+        logger.warning("%s import could not connect to Whoop (%s), re-queued", name, error)
         status = ImportStatus.CONNECTION_ERROR
         if task not in import_queue:
             import_queue.append(task)
 
-    except requests.Timeout:
-        logger.exception("Request timed out, re-queueing task")
+    except requests.Timeout as e:
+        error = describe_error(e)
+        logger.warning("%s import timed out (%s), re-queued", name, error)
         status = ImportStatus.TIMEOUT
         if task not in import_queue:
             import_queue.append(task)
 
     except Exception:
-        logger.exception("Unexpected error")
+        logger.exception("%s import failed unexpectedly", name)
+        error = "Unexpected error, see the logs"
         status = ImportStatus.UNEXPECTED_ERROR
 
     finally:
-        logger.info(f"Import queue size: {len(import_queue)}")
         app.config["LastImportStatus"] = status
+        app.config["LastImportError"] = error
 
 
 def init_app(app):
