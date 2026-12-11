@@ -3269,7 +3269,20 @@
     "fitness"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "DS_POSTGRES",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "hide": 2,
+        "current": {},
+        "options": [],
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false
+      }
+    ]
   },
   "time": {
     "from": "now-30d",

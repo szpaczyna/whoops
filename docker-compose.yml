@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: whoop_data
+      POSTGRES_USER: whoops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-whoops}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-grafana}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init-grafana-user.sh:/docker-entrypoint-initdb.d/init-grafana-user.sh:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whoops -d whoop_data"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  whoops:
+    image: docker.io/szpaczyn/whoops:latest
+    environment:
+      CLIENT_ID: ${CLIENT_ID}
+      CLIENT_SECRET: ${CLIENT_SECRET}
+      SECRET_KEY: ${SECRET_KEY}
+      REDIRECT_URI: ${REDIRECT_URI:-http://localhost:5000/callback}
+      SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://whoops:${POSTGRES_PASSWORD:-whoops}@postgres:5432/whoop_data
+    ports:
+      - "127.0.0.1:${WHOOPS_PORT:-5000}:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-whoops}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-grafana}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/whoop/whoop-recovery.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./templates/whoop-recovery.json:/etc/grafana/dashboards/whoop/whoop-recovery.json:ro
+      - ./templates/whoop-workout.json:/etc/grafana/dashboards/whoop/whoop-workout.json:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  grafana-data:
