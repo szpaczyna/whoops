@@ -1,9 +1,8 @@
-import logging
-
 import pytest
 from sqlalchemy import event
+from sqlalchemy.exc import DataError
 
-from src.ext.database import _migrate_schema, db, upsert_all
+from src.ext.database import db, upsert_all
 
 
 class Item(db.Model):
@@ -117,10 +116,17 @@ def test_upsert_all_null_in_not_null_column_keeps_other_rows(app, caplog):
     assert "Skipped Item" in caplog.text
 
 
-def test_migrate_schema_logs_skipped_statements_at_info(app, caplog):
-    caplog.set_level(logging.INFO, logger="src.ext.database")
+def test_upsert_all_skips_rows_with_invalid_data(app, monkeypatch, caplog):
+    merge = db.session.merge
+
+    def fake_merge(model, *args, **kwargs):
+        if getattr(model, "name", None) == "too long":
+            raise DataError("INSERT", {}, Exception("value too long for type character varying(32)"))
+        return merge(model, *args, **kwargs)
+
     with app.app_context():
-        _migrate_schema()
-    assert any(
-        r.levelno == logging.INFO and "Migration statement skipped" in r.getMessage() for r in caplog.records
-    )
+        monkeypatch.setattr(db.session, "merge", fake_merge)
+        assert upsert_all([Item(name="a"), Item(name="too long"), Item(name="b")]) == 1
+        monkeypatch.undo()
+        assert sorted(i.name for i in db.session.query(Item).all()) == ["a", "b"]
+    assert "value too long" in caplog.text

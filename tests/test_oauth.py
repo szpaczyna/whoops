@@ -1,6 +1,8 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
+from sqlalchemy.exc import OperationalError
 from flask import Flask
 
 from src.ext.webui import bp
@@ -45,3 +47,27 @@ def test_authorize_stores_oauth_state_in_session(app):
     assert response.status_code == 302
     with client.session_transaction() as sess:
         assert "oauth_state" in sess
+
+
+def _client_with_state(app):
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["oauth_state"] = "abc"
+    return client
+
+
+def test_callback_token_endpoint_unreachable_redirects(app):
+    app.config["WhoopClient"].set_tokens.side_effect = requests.ConnectionError("down")
+
+    response = _client_with_state(app).get("/callback?state=abc&code=c")
+
+    assert response.status_code == 302
+
+
+def test_callback_database_error_redirects(app):
+    with patch("src.models.token.save_tokens", side_effect=OperationalError("UPDATE", {}, Exception("gone"))), \
+            patch("src.ext.webui.views.db") as db:
+        response = _client_with_state(app).get("/callback?state=abc&code=c")
+
+    assert response.status_code == 302
+    db.session.rollback.assert_called_once()

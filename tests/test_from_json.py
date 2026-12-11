@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from src.models.cycle import WhoopCycle
 from src.models.sleep import WhoopSleep
@@ -19,6 +19,7 @@ def test_active_cycle_without_end():
     }
     cycle = WhoopCycle.from_json(data)
     assert cycle.id == 1
+    assert cycle.timestamp == datetime(2026, 10, 31, 10, tzinfo=timezone.utc)
     assert cycle.end is None
     assert cycle.score_state == "PENDING_SCORE"
 
