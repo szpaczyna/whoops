@@ -8,6 +8,8 @@ Whoops is a simple Flask application that imports your Whoop data into a Postgre
 
 - Manual and daily imports.
 - Automatic API token refresh.
+- A read-only REST API over the imported data.
+- Two Grafana dashboards and a local Docker Compose stack that provisions them.
 
 ## Requirements
 
@@ -15,7 +17,7 @@ Whoops is a simple Flask application that imports your Whoop data into a Postgre
 - A Whoop API **Client ID** and **Client Secret** from the [Whoop Developer Dashboard](https://developer-dashboard.whoop.com/)
 
 > [!NOTE]
-> The redirect URL configured for your Whoop app must match the URL where Whoops will run (e.g., `http://localhost:5000/callback`).
+> The redirect URL configured for your Whoop app must match `REDIRECT_URI`, for example `http://localhost:5000/callback` for a single container or `http://localhost:5001/callback` for the local stack.
 
 > [!NOTE]
 > `SECRET_KEY` is required and must be provided via the environment. Generate one with:
@@ -107,6 +109,25 @@ Update `SQLALCHEMY_DATABASE_URI` depending on your database:
 - PostgreSQL: `postgresql+psycopg2://<user>:<password>@<host>:5432/whoop_data`
 - MySQL: `mysql+pymysql://<user>:<password>@<host>:3306/whoop_data`
 
+## Configuration
+
+Whoops reads its settings from environment variables:
+
+| Variable | Required | Description |
+|---|---|---|
+| `CLIENT_ID` | yes | Client ID of your Whoop app |
+| `CLIENT_SECRET` | yes | Client secret of your Whoop app |
+| `REDIRECT_URI` | yes | OAuth callback URL, ending in `/callback`; must match the Whoop app |
+| `SQLALCHEMY_DATABASE_URI` | yes | Database URL, see above |
+| `SECRET_KEY` | yes | Signs the session cookie that carries the OAuth state |
+| `FLASK_INCREMENTAL_IMPORT_DAYS` | no | Days fetched by the scheduled daily import, default `7` |
+
+The container listens on port 5000 and runs as uid 10001. It writes nothing to disk, so a read-only root filesystem works.
+
+## Upgrading
+
+Whoops creates missing tables on startup but no longer alters existing ones. Installations older than 1.1.1 must upgrade to 1.3.8 first, start it once so it adds the newer columns, and then move to 1.4.0 or later.
+
 # Kubernetes (Helm)
 
 For Kubernetes deployments, use the Helm chart in the
@@ -123,15 +144,36 @@ that admits only the gateway namespace, and a Gateway API `HTTPRoute`.
 > rescheduling. Tokens are refreshed automatically before they expire.
 
 > [!NOTE]
-> Whoops has no login. Anyone who can reach port 5000 can read your data and link the app to a different Whoop account. Keep it on localhost, or put it behind a reverse proxy or Ingress that requires authentication.
+> Whoops has no login. Anyone who can reach its port can read your data and link the app to a different Whoop account. Keep it on localhost, or put it behind a reverse proxy or Ingress that requires authentication.
+
+The examples use port 5000; the local stack uses 5001.
 
 1. Navigate to [http://localhost:5000/authorize](http://localhost:5000/authorize) to authorize Whoops to access your Whoop data.
-2. Navigate to [http://localhost:5000](http://localhost:5000) to set when import job runs, disable it, or trigger a manual import.
+2. Navigate to [http://localhost:5000](http://localhost:5000) to set when the import job runs, disable it, or trigger a manual import.
 
 > [!TIP]
 > The scheduled daily import fetches the last `INCREMENTAL_IMPORT_DAYS` days
 > (default 7, override with `FLASK_INCREMENTAL_IMPORT_DAYS`) and updates records
 > that Whoop rescored. "Import Now" fetches the full history.
+
+## REST API
+
+All endpoints are `GET` and return JSON.
+
+| Endpoint | Returns |
+|---|---|
+| `/api/v1/whoop/cycle` | Imported cycles |
+| `/api/v1/whoop/recovery` | Imported recoveries |
+| `/api/v1/whoop/activity/sleep` | Imported sleeps |
+| `/api/v1/whoop/activity/workout` | Imported workouts |
+| `/api/v1/whoop/user/profile` | Basic profile, fetched live from the Whoop API |
+| `/api/v1/whoop/user/body` | Body measurements, fetched live from the Whoop API |
+
+The four data endpoints return `{"records": [...]}`, newest first, in the Whoop API v2 record format. Add `range` to limit the records to a recent window: `7d`, `6m` (30 days per month) or `1y` (365 days), up to 3650 days. An invalid `range` returns `400` with `{"message": ...}`.
+
+```sh
+curl 'http://localhost:5000/api/v1/whoop/recovery?range=30d'
+```
 
 # Visualizing Your Data
 
@@ -143,7 +185,7 @@ For a lightweight, purpose-built UI to explore your Whoop metrics, you can use [
 
 ## Grafana
 
-If you have [Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/installation/) installed, you can import the provided [dashboard](https://grafana.com/grafana/dashboards/25022-whoops-recovery-sleep-insights/) to visualize your Whoop data. The [local stack](#local-stack) provisions both dashboards from `templates/`.
+`templates/` contains two dashboards for a PostgreSQL datasource: `whoop-recovery.json` (Recovery & Sleep Insights, also published on [grafana.com](https://grafana.com/grafana/dashboards/25022-whoops-recovery-sleep-insights/)) and `whoop-workout.json` (Workout Details). To use them in your own [Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/installation/), import the JSON and pick your datasource. The [local stack](#local-stack) provisions both and opens Recovery & Sleep Insights as the home dashboard.
 
 <img width="1249" height="1222" alt="260317_11h15m30s_screenshot" src="https://github.com/user-attachments/assets/b726578d-9b30-472b-a51f-249d2ddb84cc" />
 
