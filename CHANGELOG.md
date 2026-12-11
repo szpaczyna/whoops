@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.4.0](https://github.com/szpaczyna/whoops/compare/v1.3.8...v1.4.0) (2026-12-11)
+
+
+### Features
+
+* **compose:** add local stack with PostgreSQL and Grafana ([#65](https://github.com/szpaczyna/whoops/issues/65)) ([915256a](https://github.com/szpaczyna/whoops/commit/915256a84fa7003094267974e2861e00727786c3))
+
+
+### Bug Fixes
+
+* keep import tasks and tokens on network and bad-row errors ([#63](https://github.com/szpaczyna/whoops/issues/63)) ([dd4947d](https://github.com/szpaczyna/whoops/commit/dd4947db2bb554e9dbb8d8b40be4bfa8b61e22c4))
+
+
+### Refactoring
+
+* replace dynaconf, flask-restful and flask-bootstrap with Flask ([#64](https://github.com/szpaczyna/whoops/issues/64)) ([72dc2ae](https://github.com/szpaczyna/whoops/commit/72dc2aed8c0c24781b6a6c55213129150bd53a99))
+
 ## [1.3.8](https://github.com/szpaczyna/whoops/compare/v1.3.7...v1.3.8) (2026-12-10)
 
 
