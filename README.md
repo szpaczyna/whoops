@@ -73,8 +73,8 @@ Update `SQLALCHEMY_DATABASE_URI` depending on your database:
 For Kubernetes deployments, use the Helm chart in the
 [rpi-k3s](https://github.com/szpaczyna/rpi-k3s) repository:
 `cluster/helm/whoops`. `templates/kubernetes.yaml` is a plain-manifest version
-of the same chart: a `whoops-env` Secret, Service, Deployment and Gateway API
-`HTTPRoute`.
+of the same chart: a `whoops-env` Secret, Service, Deployment, a `NetworkPolicy`
+that admits only the gateway namespace, and a Gateway API `HTTPRoute`.
 
 # Usage
 

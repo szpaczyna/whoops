@@ -50,10 +50,10 @@ class WhoopSleep(db.Model):
             id=data["id"],  # type: ignore
             user_id=data.get("user_id"),  # type: ignore
             cycle_id=data["cycle_id"],  # type: ignore
-            timestamp=datetime.fromisoformat(data["created_at"].replace("Z", "+00:00")),  # type: ignore
-            updated_at=datetime.fromisoformat(data["updated_at"].replace("Z", "+00:00")) if data.get("updated_at") else None,  # type: ignore
-            start=datetime.fromisoformat(data["start"].replace("Z", "+00:00")),  # type: ignore
-            end=datetime.fromisoformat(data["end"].replace("Z", "+00:00")),  # type: ignore
+            timestamp=datetime.fromisoformat(data["created_at"]),  # type: ignore
+            updated_at=datetime.fromisoformat(data["updated_at"]) if data.get("updated_at") else None,  # type: ignore
+            start=datetime.fromisoformat(data["start"]),  # type: ignore
+            end=datetime.fromisoformat(data["end"]),  # type: ignore
             timezone_offset=data.get("timezone_offset"),  # type: ignore
             nap=data.get("nap"),  # type: ignore
             score_state=data.get("score_state"),  # type: ignore

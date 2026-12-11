@@ -74,7 +74,7 @@ def _refresh_after_401(app) -> bool:
     try:
         app.config["WhoopClient"].refresh_token()
         return True
-    except requests.HTTPError:
+    except requests.RequestException:
         return False
 
 
