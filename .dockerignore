@@ -7,4 +7,3 @@
 tests/
 instance/
 .env
-.secrets.toml

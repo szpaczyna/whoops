@@ -2,9 +2,9 @@ import logging
 import os
 from collections import deque
 
-from dynaconf import FlaskDynaconf
 from flask import Flask
 
+from src.ext import database, jobs, restapi, webui
 from src.utils import ImportStatus
 
 from .whoop import WhoopClient
@@ -41,7 +41,7 @@ def create_app():
     )
 
     app = Flask(__name__)
-    FlaskDynaconf(app)
+    app.config["INCREMENTAL_IMPORT_DAYS"] = int(os.getenv("FLASK_INCREMENTAL_IMPORT_DAYS", "7"))
 
     app.config["ImportQueue"] = deque()
     app.config["LastImportStatus"] = ImportStatus.NOT_STARTED
@@ -53,17 +53,15 @@ def create_app():
     )
     app.config["REDIRECT_URI"] = os.getenv("REDIRECT_URI")
     app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("SQLALCHEMY_DATABASE_URI")
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 
-    # Ensure all models are registered before create_all() runs inside
-    # load_extensions() (otherwise new tables like whoop_token are missing).
+    # Ensure all models are registered before create_all() runs in
+    # database.init_app (otherwise new tables like whoop_token are missing).
     from src.models import schedule as _schedule  # noqa: F401
     from src.models import token as _token  # noqa: F401
 
-    app.config.load_extensions()  # type: ignore
-
-    # SECRET_KEY is required and must come from the environment, never from
-    # settings.toml (which is committed).
-    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
+    for extension in (database, webui, jobs, restapi):
+        extension.init_app(app)
 
     # Restore persisted Whoop tokens (if any) so restarts don't force re-auth.
     with app.app_context():
