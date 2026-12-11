@@ -1,5 +1,6 @@
 import pytest
 
+from src.ext import database
 from src.main import create_app
 
 
@@ -41,3 +42,8 @@ def test_incremental_import_days_from_env(monkeypatch, tmp_path):
     application.config["Scheduler"].shutdown(wait=False)
 
     assert application.config["INCREMENTAL_IMPORT_DAYS"] == 3
+
+
+def test_engine_checks_connections_before_use(app):
+    with app.app_context():
+        assert database.db.engine.pool._pre_ping is True

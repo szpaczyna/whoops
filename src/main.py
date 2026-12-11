@@ -53,6 +53,8 @@ def create_app():
     )
     app.config["REDIRECT_URI"] = os.getenv("REDIRECT_URI")
     app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("SQLALCHEMY_DATABASE_URI")
+    # Pooled connections die when PostgreSQL restarts; without a ping the next query fails.
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 
     # Ensure all models are registered before create_all() runs in
