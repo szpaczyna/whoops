@@ -30,8 +30,8 @@ class WhoopRecovery(db.Model):
             sleep_id=data["sleep_id"],  # type: ignore
             cycle_id=data["cycle_id"],  # type: ignore
             user_id=data["user_id"],  # type: ignore
-            timestamp=datetime.fromisoformat(data["created_at"].replace("Z", "+00:00")),  # type: ignore
-            updated_at=datetime.fromisoformat((data.get("updated_at") or data["created_at"]).replace("Z", "+00:00")),  # type: ignore
+            timestamp=datetime.fromisoformat(data["created_at"]),  # type: ignore
+            updated_at=datetime.fromisoformat(data.get("updated_at") or data["created_at"]),  # type: ignore
             score_state=data["score_state"],  # type: ignore
             user_calibrating=score["user_calibrating"],  # type: ignore
             recovery_score=score["recovery_score"],  # type: ignore
