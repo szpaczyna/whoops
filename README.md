@@ -25,11 +25,50 @@ Whoops is a simple Flask application that imports your Whoop data into a Postgre
 
 # Getting Started
 
-Example Docker compose file and kubernetes manifests are provided in the [templates](https://github.com/szpaczyna/whoops/tree/main/templates) section, which also include how to install a database along with Whoops, in case you don't have one yet.
+## Local stack
+
+`docker-compose.yml` in the repository root runs Whoops, PostgreSQL and Grafana with both dashboards provisioned. Every port listens on `127.0.0.1` only.
+
+1. Register `http://localhost:5000/callback` as a redirect URL of your Whoop app.
+2. Copy `.env.example` to `.env` and fill in `CLIENT_ID`, `CLIENT_SECRET` and `SECRET_KEY`.
+3. Start the stack:
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Open <http://localhost:5000/authorize>, then click **Import Now** on <http://localhost:5000>.
+5. Open <http://localhost:3000> and log in as `admin` / `whoops`. The dashboards are in the **Whoop** folder.
+
+On macOS, the AirPlay Receiver listens on port 5000 and answers `localhost:5000` with `403 Forbidden`. Turn it off in System Settings → General → AirDrop & Handoff, or set `WHOOPS_PORT` to another port and change `REDIRECT_URI` and the Whoop app to match.
+
+To remove the stack together with its data:
+
+```sh
+docker compose down -v
+```
+
+### Settings
+
+Set these in `.env` before the first start:
+
+| Variable | Default | Used by |
+|---|---|---|
+| `POSTGRES_PASSWORD` | `whoops` | PostgreSQL user `whoops`, used by Whoops |
+| `GRAFANA_DB_PASSWORD` | `grafana` | Read-only `grafana` database user for the datasource |
+| `GRAFANA_ADMIN_PASSWORD` | `whoops` | Grafana `admin` login |
+| `REDIRECT_URI` | `http://localhost:5000/callback` | OAuth redirect, must match the Whoop app |
+| `WHOOPS_PORT` | `5000` | Whoops web UI and API |
+| `POSTGRES_PORT` | `5432` | PostgreSQL, for your own SQL clients |
+| `GRAFANA_PORT` | `3000` | Grafana |
+
+PostgreSQL creates the `grafana` user on the first start of an empty volume. After you change `POSTGRES_PASSWORD` or `GRAFANA_DB_PASSWORD`, recreate the volume with `docker compose down -v`. `POSTGRES_PASSWORD` goes into the database URL, so use letters and digits only. Grafana expands `$NAME` in provisioning files, so `GRAFANA_DB_PASSWORD` must not contain `$`.
+
+The `grafana` user can read every Whoops table, including `whoop_token` with your OAuth tokens. Keep the Grafana admin login to yourself.
 
 ## With Docker
 
-Using Docker compose:
+Using Docker compose, with an existing database:
 
 ```yaml
 services:
@@ -42,7 +81,7 @@ services:
       CLIENT_ID: "<your-whoop-client-id-here>"
       CLIENT_SECRET: "<your-whoop-client-secret-here>"
       REDIRECT_URI: "http://localhost:5000/callback"
-      SQLALCHEMY_DATABASE_URI: "postgresql+psycopg2://whoops:whoops@127.0.0.1:5432/whoop_data"
+      SQLALCHEMY_DATABASE_URI: "postgresql+psycopg2://whoops:whoops@<db-host>:5432/whoop_data"
       SECRET_KEY: "<a-long-random-string>"
     restart: unless-stopped
 ```
@@ -104,7 +143,7 @@ For a lightweight, purpose-built UI to explore your Whoop metrics, you can use [
 
 ## Grafana
 
-If you have [Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/installation/) installed, you can import the provided [dashboard](https://grafana.com/grafana/dashboards/25022-whoops-recovery-sleep-insights/) to visualize your Whoop data.
+If you have [Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/installation/) installed, you can import the provided [dashboard](https://grafana.com/grafana/dashboards/25022-whoops-recovery-sleep-insights/) to visualize your Whoop data. The [local stack](#local-stack) provisions both dashboards from `templates/`.
 
 <img width="1249" height="1222" alt="260317_11h15m30s_screenshot" src="https://github.com/user-attachments/assets/b726578d-9b30-472b-a51f-249d2ddb84cc" />
 
