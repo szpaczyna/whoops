@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.2](https://github.com/szpaczyna/whoops/compare/v1.4.1...v1.4.2) (2026-12-11)
+
+
+### Miscellaneous
+
+* **deps:** update dependency twitter-bootstrap to v3.4.1 ([#67](https://github.com/szpaczyna/whoops/issues/67)) ([b942423](https://github.com/szpaczyna/whoops/commit/b94242314c5a354069bc967bd6f0ffa699ec4047))
+* **deps:** update grafana/grafana docker tag to v13.4.0 ([#70](https://github.com/szpaczyna/whoops/issues/70)) ([eab511d](https://github.com/szpaczyna/whoops/commit/eab511dc9f37c6faa73e1f43081b7ab300a0f635))
+
+
+### Documentation
+
+* document configuration, upgrades and the REST API ([#73](https://github.com/szpaczyna/whoops/issues/73)) ([188b16d](https://github.com/szpaczyna/whoops/commit/188b16d107b03b3e4c0dcfe8e43a8ffb096b1556))
+
 ## [1.4.1](https://github.com/szpaczyna/whoops/compare/v1.4.0...v1.4.1) (2026-12-11)
 
 
