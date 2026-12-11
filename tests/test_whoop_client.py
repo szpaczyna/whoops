@@ -260,3 +260,66 @@ def test_fetch_paginated_skips_malformed_scored_records(caplog):
     assert [s.id for s in sleeps] == ["a"]
     assert skipped == 1
     assert any("Skipping malformed" in r.getMessage() for r in caplog.records)
+
+
+
+def _response(status_code, body, method="POST", url="https://api.prod.whoop.com/oauth/oauth2/token"):
+    import requests
+
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = body
+    response.request = requests.Request(method, url).prepare()
+    return response
+
+
+def test_describe_error_uses_whoop_error_fields_and_hides_query():
+    import requests
+    from src.whoop import describe_error
+
+    response = _response(400, b'{"error": "invalid_grant", "error_description": "expired"}', "GET",
+                         "https://api.prod.whoop.com/developer/v2/cycle?nextToken=abc")
+
+    assert describe_error(requests.HTTPError(response=response)) == "400 from GET /developer/v2/cycle: invalid_grant: expired"
+
+
+def test_describe_error_without_response():
+    import requests
+    from src.whoop import describe_error
+
+    assert describe_error(requests.ConnectionError("no route")) == "ConnectionError: no route"
+
+
+def test_rejected_refresh_raises_token_refresh_error_and_records_reason():
+    from src.whoop import TokenRefreshError
+
+    client = WhoopClient("id", "secret")
+    client.tokens = {"refresh_token": "old"}
+    rejected = _response(400, b'{"error": "invalid_grant", "error_description": "revoked"}')
+
+    with patch("src.whoop.requests.post", return_value=rejected):
+        with pytest.raises(TokenRefreshError):
+            client.refresh_token()
+
+    assert client.auth_error == "400 from POST /oauth/oauth2/token: invalid_grant: revoked"
+
+    ok = _response(200, b'{"access_token": "a", "refresh_token": "b", "expires_in": 3600}')
+    with patch("src.whoop.requests.post", return_value=ok):
+        client.refresh_token()
+
+    assert client.auth_error is None
+
+
+def test_refresh_server_error_is_not_an_authorization_problem():
+    import requests
+    from src.whoop import TokenRefreshError
+
+    client = WhoopClient("id", "secret")
+    client.tokens = {"refresh_token": "old"}
+
+    with patch("src.whoop.requests.post", return_value=_response(502, b"Bad Gateway")):
+        with pytest.raises(requests.HTTPError) as excinfo:
+            client.refresh_token()
+
+    assert not isinstance(excinfo.value, TokenRefreshError)
+    assert client.auth_error is None

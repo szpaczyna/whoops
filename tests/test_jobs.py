@@ -13,12 +13,14 @@ from src.ext.webui import bp
 from src.models.schedule import load_schedule, save_schedule
 from src.models.workout import WhoopWorkout
 from src.utils import ImportStatus, ImportTask
+from src.whoop import TokenRefreshError, describe_error
 
 
 class FakeClient:
     def __init__(self):
         self.tokens = {"access_token": "tok", "refresh_token": "ref"}
         self.refresh_token = MagicMock()
+        self.auth_error = None
 
     def get_workouts(self, start=None):
         return ([], 0)
@@ -33,9 +35,26 @@ class FakeClient:
         return ([], 0)
 
 
-def _http_error(status_code):
-    response = MagicMock(status_code=status_code)
+def _http_error(status_code, body=b"{}", method="GET", url="https://api.prod.whoop.com/developer/v2/activity/workout?limit=25"):
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = body
+    response.request = requests.Request(method, url).prepare()
     return requests.HTTPError(f"{status_code}", response=response)
+
+
+def _token_refresh_error():
+    error = _http_error(
+        400,
+        b'{"error": "invalid_grant", "error_description": "The refresh token is invalid"}',
+        method="POST",
+        url="https://api.prod.whoop.com/oauth/oauth2/token",
+    )
+    return TokenRefreshError(describe_error(error), response=error.response)
+
+
+def _no_tracebacks(caplog):
+    return all(record.exc_info is None for record in caplog.records)
 
 
 def _workout(workout_id):
@@ -265,3 +284,66 @@ def test_worker_skipped_when_upsert_reports_skipped(app, monkeypatch):
     jobs._import_worker(app)
 
     assert app.config["LastImportStatus"] == ImportStatus.SKIPPED
+
+
+def test_worker_rejected_token_refresh_asks_to_authorize(app, caplog):
+    queue = app.config["ImportQueue"]
+    queue.extend([ImportTask(WhoopWorkout, MagicMock(side_effect=_token_refresh_error())),
+                  ImportTask(WhoopWorkout, FakeClient().get_cycles)])
+
+    jobs._import_worker(app)
+
+    assert len(queue) == 0
+    assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
+    assert app.config["LastImportError"] == "400 from POST /oauth/oauth2/token: invalid_grant: The refresh token is invalid"
+    assert "Authorize again at /authorize" in caplog.text
+    assert _no_tracebacks(caplog)
+
+
+def test_worker_server_error_logs_one_line_with_whoop_detail(app, caplog):
+    app.config["ImportQueue"].append(
+        ImportTask(WhoopWorkout, MagicMock(side_effect=_http_error(503, b'{"message": "Service Unavailable"}')))
+    )
+
+    jobs._import_worker(app)
+
+    assert "503 from GET /developer/v2/activity/workout: Service Unavailable" in caplog.text
+    assert _no_tracebacks(caplog)
+
+
+def test_worker_unexpected_exception_keeps_traceback(app, caplog):
+    app.config["ImportQueue"].append(ImportTask(WhoopWorkout, MagicMock(side_effect=KeyError("boom"))))
+
+    jobs._import_worker(app)
+
+    assert app.config["LastImportStatus"] == ImportStatus.UNEXPECTED_ERROR
+    assert any(record.exc_info for record in caplog.records)
+
+
+def test_worker_success_clears_last_error(app):
+    app.config["LastImportError"] = "old"
+    app.config["ImportQueue"].append(ImportTask(WhoopWorkout, FakeClient().get_workouts))
+
+    jobs._import_worker(app)
+
+    assert app.config["LastImportError"] is None
+
+
+def test_refresh_token_job_logs_whoop_reason(app, caplog):
+    client = app.config["WhoopClient"]
+    client.ensure_fresh_token = MagicMock(side_effect=_token_refresh_error())
+
+    jobs.refresh_token_job(app)
+
+    assert "invalid_grant: The refresh token is invalid" in caplog.text
+    assert _no_tracebacks(caplog)
+
+
+def test_status_reports_rejected_authorization(app, paused_scheduler):
+    app.config["WhoopClient"].auth_error = "400 from POST /oauth/oauth2/token: invalid_grant"
+    app.config["LastImportError"] = "400 from POST /oauth/oauth2/token: invalid_grant"
+
+    body = app.test_client().get("/import/status").get_json()
+
+    assert body["authorization"] == {"ok": False, "reason": "400 from POST /oauth/oauth2/token: invalid_grant"}
+    assert body["last_error"] == "400 from POST /oauth/oauth2/token: invalid_grant"

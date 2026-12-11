@@ -23,6 +23,7 @@ from src.models.schedule import clear_schedule, load_schedule, save_schedule
 from src.models.sleep import WhoopSleep
 from src.models.workout import WhoopWorkout
 from src.utils import ImportStatus
+from src.whoop import describe_error
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ def callback():
         flash("Authorized", "success")
 
     except requests.RequestException as e:
-        flash(f"Failed to set tokens: {e}", "danger")
+        flash(f"Failed to set tokens: {describe_error(e)}", "danger")
         return redirect(url_for("webui.index"))
     except SQLAlchemyError:
         db.session.rollback()
@@ -149,10 +150,13 @@ def status():
 
     import_queue = current_app.config.get("ImportQueue", [])
     last_status = current_app.config.get("LastImportStatus", ImportStatus.UNKNOWN)
+    client = current_app.config["WhoopClient"]
     saved = load_schedule()
 
     return {
         "backlog": len(import_queue),
         "last_status": last_status.value,
+        "last_error": current_app.config.get("LastImportError"),
+        "authorization": {"ok": bool(client.tokens) and client.auth_error is None, "reason": client.auth_error},
         "schedule": {"hour": saved[0], "minute": saved[1]} if saved else None,
     }, 200
