@@ -1,35 +1,23 @@
 import requests
-from flask import abort, current_app, jsonify
-from flask_restful import Resource
+from flask import current_app, jsonify
 
 from src.ext.restapi.utils import records_from_request
 
 
-def _abort_whoop_error(exc: requests.HTTPError):
-    abort(exc.response.status_code, description=str(exc))
+def _whoop_get(fetch):
+    try:
+        return jsonify(fetch())
+    except requests.HTTPError as e:
+        return {"message": str(e)}, e.response.status_code
 
 
-class ModelDataResource(Resource):
-    def __init__(self, model):
-        self.model = model
-
-    def get(self):
-        return records_from_request(self.model)
+def model_records(model):
+    return records_from_request(model)
 
 
-class UserProfileResource(Resource):
-    def get(self):
-        whoop_client = current_app.config["WhoopClient"]
-        try:
-            return jsonify(whoop_client.get_profile_basic())
-        except requests.HTTPError as e:
-            _abort_whoop_error(e)
+def user_profile():
+    return _whoop_get(current_app.config["WhoopClient"].get_profile_basic)
 
 
-class UserBodyMeasurementResource(Resource):
-    def get(self):
-        whoop_client = current_app.config["WhoopClient"]
-        try:
-            return jsonify(whoop_client.get_body_measurement())
-        except requests.HTTPError as e:
-            _abort_whoop_error(e)
+def user_body_measurement():
+    return _whoop_get(current_app.config["WhoopClient"].get_body_measurement)
