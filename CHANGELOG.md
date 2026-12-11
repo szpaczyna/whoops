@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/szpaczyna/whoops/compare/v1.4.0...v1.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **compose:** publish Whoops on port 5001 and mount dashboards as a directory ([#69](https://github.com/szpaczyna/whoops/issues/69)) ([81ef934](https://github.com/szpaczyna/whoops/commit/81ef93457f7c28386107e51f1191f9ad8d1abc93))
+* **db:** reconnect after the database restarts ([#71](https://github.com/szpaczyna/whoops/issues/71)) ([069fee3](https://github.com/szpaczyna/whoops/commit/069fee33cac8b2d0c9a1b6a154d039c4f7230d59))
+
 ## [1.4.0](https://github.com/szpaczyna/whoops/compare/v1.3.8...v1.4.0) (2026-12-11)
 
 
