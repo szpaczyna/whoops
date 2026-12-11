@@ -15,7 +15,8 @@ COPY --from=build /wheels /wheels
 # urllib3, msgpack and setuptools it vendors, which scanners flag on their own.
 RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels \
     && pip uninstall -y pip
+RUN adduser -D -H -u 10001 app
 COPY . .
-ENV PYTHONPATH=/app/src
 ENV TZ=UTC
+USER 10001
 CMD ["python", "-m", "src.main"]

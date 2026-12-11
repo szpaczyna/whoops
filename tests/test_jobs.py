@@ -149,6 +149,17 @@ def test_worker_401_with_failed_refresh_clears_queue(app):
     assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
 
 
+def test_worker_401_with_unreachable_token_endpoint_reports_unauthorized(app):
+    app.config["WhoopClient"].refresh_token.side_effect = requests.ConnectionError("down")
+    queue = app.config["ImportQueue"]
+    queue.append(ImportTask(WhoopWorkout, MagicMock(side_effect=_http_error(401))))
+
+    jobs._import_worker(app)
+
+    assert len(queue) == 0
+    assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
+
+
 def test_worker_second_401_gives_up(app):
     queue = app.config["ImportQueue"]
     queue.append(ImportTask(WhoopWorkout, MagicMock(side_effect=_http_error(401)), retried_after_401=True))

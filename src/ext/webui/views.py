@@ -13,6 +13,7 @@ from flask import (
     session,
     url_for,
 )
+from sqlalchemy.exc import SQLAlchemyError
 
 from src.ext.database import db
 from src.ext.jobs import IMPORT_JOB_ID, fill_backlog, register_import_job
@@ -69,8 +70,13 @@ def callback():
         save_tokens(client)
         flash("Authorized", "success")
 
-    except requests.HTTPError as e:
+    except requests.RequestException as e:
         flash(f"Failed to set tokens: {e}", "danger")
+        return redirect(url_for("webui.index"))
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Could not save Whoop tokens")
+        flash("Authorized, but saving the tokens failed. Authorize again after a restart.", "danger")
         return redirect(url_for("webui.index"))
 
     return redirect(url_for("webui.index"))

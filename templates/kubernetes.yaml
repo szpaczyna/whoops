@@ -46,10 +46,22 @@ spec:
       labels:
         app: whoops
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: whoops
           image: docker.io/szpaczyn/whoops:latest
           imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 5000
           envFrom:
@@ -62,6 +74,27 @@ spec:
             requests:
               cpu: 50m
               memory: 96Mi
+---
+# Only the gateway may reach the pod, so in-cluster clients cannot skip the gateway's authentication.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: whoops
+  namespace: whoops
+spec:
+  podSelector:
+    matchLabels:
+      app: whoops
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: <gateway-namespace>
+      ports:
+        - protocol: TCP
+          port: 5000
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

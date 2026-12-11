@@ -2,7 +2,6 @@ from unittest.mock import MagicMock
 
 import pytest
 from flask import Flask
-from flask_bootstrap import Bootstrap
 
 from src.ext.database import db
 from src.ext.webui import bp
@@ -14,7 +13,6 @@ def app():
     app = Flask(__name__)
     app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-    Bootstrap(app)
     db.init_app(app)
     app.register_blueprint(bp)
     with app.app_context():
