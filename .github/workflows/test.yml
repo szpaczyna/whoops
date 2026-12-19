@@ -1,20 +1,38 @@
-name: Lint and test
+name: Test
 
 on:
+  pull_request:
   push:
     branches:
       - main
-  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test, empty means the event default
+        required: false
+        type: string
+        default: ""
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: test-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
+    name: Lint
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       - name: Lint Dockerfile (hadolint)
         uses: hadolint/hadolint-action@v3.5.0
@@ -34,13 +52,20 @@ jobs:
               truthy: disable
 
   test:
+    name: Test
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.15'
 
