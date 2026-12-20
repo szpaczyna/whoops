@@ -1,5 +1,6 @@
 [![Python](https://img.shields.io/badge/python-3.15-blue?style=flat-square)](https://www.python.org/downloads/release/python-3150/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-shpaq-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/shpaq)
 # Whoops
 
 Whoops is a simple Flask application that imports your Whoop data into a PostgreSQL or MySQL database.  
