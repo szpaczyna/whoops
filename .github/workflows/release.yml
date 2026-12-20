@@ -37,7 +37,7 @@ jobs:
     if: needs.create-release-pr.outputs.release_created == 'true'
     permissions:
       contents: read
-    uses: ./.github/workflows/test.yml
+    uses: ./.github/workflows/continuous-integration.yml
 
   build-and-push:
     needs: [create-release-pr, test]
