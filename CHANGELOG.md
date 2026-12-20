@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.1](https://github.com/szpaczyna/whoops/compare/v1.5.0...v1.5.1) (2026-12-20)
+
+
+### Miscellaneous
+
+* add Buy Me a Coffee funding link and badge ([#82](https://github.com/szpaczyna/whoops/issues/82)) ([1d459e1](https://github.com/szpaczyna/whoops/commit/1d459e1b21b361f5df058f2fceb5211b3803581f))
+
+
+### CI/CD
+
+* unify release-please, tests, and Renovate patch labels ([#77](https://github.com/szpaczyna/whoops/issues/77)) ([0a6704e](https://github.com/szpaczyna/whoops/commit/0a6704e52d65cdaecd6292944613911917669856))
+
+
+### Documentation
+
+* add AGENTS.md ([#81](https://github.com/szpaczyna/whoops/issues/81)) ([c8a8f64](https://github.com/szpaczyna/whoops/commit/c8a8f64c517069df4314c801a11ab1641752d83a))
+
 ## [1.5.0](https://github.com/szpaczyna/whoops/compare/v1.4.2...v1.5.0) (2026-12-11)
 
 
