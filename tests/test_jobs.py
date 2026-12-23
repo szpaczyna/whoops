@@ -223,6 +223,22 @@ def test_post_schedule_persists_and_registers(app, paused_scheduler):
         assert load_schedule() == (7, 30)
 
 
+def test_manual_import_rejects_requests_without_header(app):
+    response = app.test_client().post("/import")
+
+    assert response.status_code == 403
+    assert response.mimetype == "application/json"
+    assert len(app.config["ImportQueue"]) == 0
+
+
+def test_manual_import_with_header_queues_all_models(app):
+    app.config["Scheduler"] = MagicMock()
+    response = app.test_client().post("/import", headers={"X-Requested-With": "fetch"})
+
+    assert response.status_code == 201
+    assert len(app.config["ImportQueue"]) == 4
+
+
 def test_post_schedule_rejects_invalid_input(app, paused_scheduler):
     response = app.test_client().post("/schedule", json={"hour": 25, "minute": 0})
     assert response.status_code == 400

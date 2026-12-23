@@ -3,7 +3,6 @@ import logging
 import requests
 from apscheduler.jobstores.base import JobLookupError
 from flask import (
-    abort,
     current_app,
     flash,
     jsonify,
@@ -62,6 +61,12 @@ def callback():
         flash("Invalid OAuth state", "danger")
         return redirect(url_for("webui.index"))
 
+    error = request.args.get("error")
+    if error or not code:
+        reason = request.args.get("error_description") or error or "no authorization code returned"
+        flash(f"Authorization failed: {reason}", "danger")
+        return redirect(url_for("webui.index"))
+
     try:
         client = current_app.config["WhoopClient"]
         client.set_tokens(code)
@@ -86,6 +91,9 @@ def manual_import():
     """
     Manual retrieve and import Whoop data.
     """
+    if not request.headers.get("X-Requested-With"):
+        return {"message": "Import requires an X-Requested-With header"}, 403
+
     logger.info("Starting import via web UI")
 
     fill_backlog(current_app)
@@ -111,19 +119,16 @@ def schedule():
         logger.info("Import job disabled")
         return {"message": "Import schedule disabled"}, 200
 
-    data = request.get_json()
-
-    if not data:
-        abort(400, description="Missing input")
+    data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        abort(400, description="Invalid input")
+        return {"message": "Invalid input"}, 400
 
     hour = data.get("hour")
     minute = data.get("minute")
 
-    if hour is None or minute is None:
-        abort(400, description="Invalid input")
+    if isinstance(hour, bool) or isinstance(minute, bool):
+        return {"message": "Invalid input"}, 400
 
     try:
         hour = int(hour)
@@ -132,7 +137,7 @@ def schedule():
         if not (0 <= hour <= 23 and 0 <= minute <= 59):
             raise ValueError
     except (TypeError, ValueError):
-        abort(400, description="Invalid input")
+        return {"message": "Invalid input"}, 400
 
     save_schedule(hour, minute)
     register_import_job(current_app._get_current_object(), hour, minute)  # type: ignore

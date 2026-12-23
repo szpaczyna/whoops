@@ -12,22 +12,12 @@ logger = logging.getLogger(__name__)
 db = SQLAlchemy()
 
 
-def query_all(model):
+def query_all(model, start: Optional[datetime] = None, end: Optional[datetime] = None) -> List:
     try:
-        return db.session.query(model).order_by(model.timestamp.desc()).all()
-    except Exception:
-        db.session.rollback()
-        raise
-
-
-def query_all_between(model, start: datetime, end: datetime) -> List:
-    try:
-        return (
-            db.session.query(model)
-            .filter(model.timestamp.between(start, end))
-            .order_by(model.timestamp.desc())
-            .all()
-        )
+        query = db.session.query(model)
+        if start is not None and end is not None:
+            query = query.filter(model.timestamp.between(start, end))
+        return query.order_by(model.timestamp.desc()).all()
     except Exception:
         db.session.rollback()
         raise

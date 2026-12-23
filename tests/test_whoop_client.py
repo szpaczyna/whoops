@@ -134,6 +134,39 @@ def test_concurrent_ensure_fresh_token_refreshes_once():
     assert client.tokens["access_token"] == "new"
 
 
+def test_fetch_paginated_stops_when_next_token_repeats():
+    client = _fresh_client()
+    page = _page([], next_token="abc")
+    with patch("src.whoop.requests.get", return_value=page) as mock_get:
+        results, skipped = client.get_workouts()
+
+    assert mock_get.call_count == 2
+    assert results == []
+    assert skipped == 0
+
+
+def test_set_tokens_exchanges_code_for_tokens():
+    from flask import Flask
+
+    app = Flask("test")
+    app.config["REDIRECT_URI"] = "http://localhost/cb"
+    client = WhoopClient("id", "secret")
+
+    tokens = {"access_token": "a", "refresh_token": "b", "expires_in": 3600}
+    with app.test_request_context(), patch("src.whoop.requests.post") as mock_post:
+        mock_post.return_value = MagicMock(json=lambda: tokens)
+        mock_post.return_value.raise_for_status = MagicMock()
+        client.set_tokens("the-code")
+
+    data = mock_post.call_args.kwargs["data"]
+    assert data["grant_type"] == "authorization_code"
+    assert data["code"] == "the-code"
+    assert data["redirect_uri"] == "http://localhost/cb"
+    assert client.tokens == tokens
+    assert client.auth_error is None
+    assert client.refreshed_at is not None
+
+
 def test_fetch_paginated_refreshes_between_pages():
     client = _fresh_client()
     new_tokens = {"access_token": "new", "refresh_token": "ref2", "expires_in": 3600}

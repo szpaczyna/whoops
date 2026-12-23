@@ -40,7 +40,7 @@ def client(app):
 
 @pytest.mark.parametrize("path,model", ROUTES)
 def test_records_without_range(client, path, model):
-    with patch("src.ext.restapi.utils.query_all", return_value=[]) as query_all:
+    with patch("src.ext.restapi.resources.query_all", return_value=[]) as query_all:
         resp = client.get(path)
 
     assert resp.status_code == 200
@@ -51,14 +51,16 @@ def test_records_without_range(client, path, model):
 @pytest.mark.parametrize("path,model", ROUTES)
 def test_records_with_range(client, path, model):
     with patch(
-        "src.ext.restapi.utils.query_all_between", return_value=[]
-    ) as query_all_between:
+        "src.ext.restapi.resources.query_all", return_value=[]
+    ) as query_all:
         resp = client.get(path, query_string={"range": "3d"})
 
     assert resp.status_code == 200
     assert resp.get_json() == {"records": []}
-    query_all_between.assert_called_once()
-    assert query_all_between.call_args.args[0] is model
+    query_all.assert_called_once()
+    assert query_all.call_args.args[0] is model
+    assert query_all.call_args.kwargs["start"] is not None
+    assert query_all.call_args.kwargs["end"] is not None
 
 
 def test_invalid_range(client):
@@ -118,10 +120,10 @@ def test_profile_http_error_returns_upstream_status_and_detail(app):
 
 def test_range_seven_days(client):
     with patch(
-        "src.ext.restapi.utils.query_all_between", return_value=[]
-    ) as query_all_between:
+        "src.ext.restapi.resources.query_all", return_value=[]
+    ) as query_all:
         client.get("/api/v1/whoop/cycle", query_string={"range": "7d"})
 
-    start = query_all_between.call_args.args[1]
+    start = query_all.call_args.kwargs["start"]
     delta = datetime.now(timezone.utc) - start
     assert abs(delta.total_seconds() - 7 * 86400) <= 2

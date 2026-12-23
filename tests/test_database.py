@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import DataError, SQLAlchemyError
 
-from src.ext.database import DATA_TABLES, db, upsert_all, _grant_read_only_access
+from src.ext.database import DATA_TABLES, db, query_all, upsert_all, _grant_read_only_access
 
 
 class Item(db.Model):
@@ -15,6 +15,12 @@ class Record(db.Model):
     __tablename__ = "record"
     id = db.Column(db.String(36), primary_key=True)
     score_state = db.Column(db.String(15), nullable=True)
+
+
+class Stamped(db.Model):
+    __tablename__ = "stamped"
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
 
 
 @pytest.fixture
@@ -170,3 +176,33 @@ def test_grant_read_only_access_failure_does_not_raise():
     engine.begin.side_effect = SQLAlchemyError("role does not exist")
 
     _grant_read_only_access(engine, "grafana")
+
+
+def test_query_all_orders_newest_first(app):
+    from datetime import datetime, timezone
+
+    with app.app_context():
+        upsert_all(
+            [
+                Stamped(id=1, timestamp=datetime(2026, 11, 1, tzinfo=timezone.utc)),
+                Stamped(id=2, timestamp=datetime(2026, 11, 3, tzinfo=timezone.utc)),
+                Stamped(id=3, timestamp=datetime(2026, 11, 2, tzinfo=timezone.utc)),
+            ]
+        )
+        assert [s.id for s in query_all(Stamped)] == [2, 3, 1]
+
+
+def test_query_all_with_window_filters_and_orders(app):
+    from datetime import datetime, timezone
+
+    with app.app_context():
+        upsert_all(
+            [
+                Stamped(id=1, timestamp=datetime(2026, 11, 1, tzinfo=timezone.utc)),
+                Stamped(id=2, timestamp=datetime(2026, 11, 3, tzinfo=timezone.utc)),
+                Stamped(id=3, timestamp=datetime(2026, 11, 2, tzinfo=timezone.utc)),
+            ]
+        )
+        start = datetime(2026, 11, 2, tzinfo=timezone.utc)
+        end = datetime(2026, 11, 3, tzinfo=timezone.utc)
+        assert [s.id for s in query_all(Stamped, start=start, end=end)] == [2, 3]

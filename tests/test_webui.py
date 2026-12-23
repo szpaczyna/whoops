@@ -63,3 +63,29 @@ def test_schedule_rejects_non_object_body(app):
     response = app.test_client().post("/schedule", json=[1, 2])
 
     assert response.status_code == 400
+
+
+def test_schedule_rejects_booleans(app):
+    app.config["Scheduler"] = MagicMock()
+    response = app.test_client().post("/schedule", json={"hour": True, "minute": False})
+
+    assert response.status_code == 400
+    assert response.mimetype == "application/json"
+
+
+def test_schedule_rejects_malformed_json_body(app):
+    app.config["Scheduler"] = MagicMock()
+    response = app.test_client().post(
+        "/schedule", data="{not json", content_type="application/json"
+    )
+
+    assert response.status_code == 400
+    assert response.mimetype == "application/json"
+
+
+def test_schedule_rejects_non_json_content_type(app):
+    app.config["Scheduler"] = MagicMock()
+    response = app.test_client().post("/schedule", data="hour=9", content_type="text/plain")
+
+    assert response.status_code == 400
+    assert response.mimetype == "application/json"
