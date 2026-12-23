@@ -1,33 +1,23 @@
 import logging
 from collections import defaultdict
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 
 db = SQLAlchemy()
 
 
-def query_all(model):
+def query_all(model, start: Optional[datetime] = None, end: Optional[datetime] = None) -> List:
     try:
-        return db.session.query(model).order_by(model.timestamp.desc()).all()
-    except Exception:
-        db.session.rollback()
-        raise
-
-
-def query_all_between(model, start: datetime, end: datetime) -> List:
-    try:
-        return (
-            db.session.query(model)
-            .filter(model.timestamp.between(start, end))
-            .order_by(model.timestamp.desc())
-            .all()
-        )
+        query = db.session.query(model)
+        if start is not None and end is not None:
+            query = query.filter(model.timestamp.between(start, end))
+        return query.order_by(model.timestamp.desc()).all()
     except Exception:
         db.session.rollback()
         raise
@@ -99,7 +89,8 @@ def _pk_of(model):
 
 def _first_line(exc) -> str:
     # The DETAIL line of the driver error echoes the whole row.
-    return str(exc.orig).splitlines()[0]
+    text = str(exc.orig)
+    return text.splitlines()[0] if text else type(exc.orig).__name__
 
 
 def init_app(app):
@@ -107,3 +98,24 @@ def init_app(app):
     db.init_app(app)
     with app.app_context():
         db.create_all()
+        _grant_read_only_access(db.engine, app.config.get("GRAFANA_DB_USER"))
+
+
+# The data tables the reporting role may read. Importing the models here would
+# be circular, so keep this list in sync with their __tablename__.
+DATA_TABLES = ("whoop_cycle", "whoop_recovery", "whoop_sleep", "whoop_workout")
+
+
+def _grant_read_only_access(engine, role: Optional[str]) -> None:
+    """Give the reporting role SELECT on the data tables; whoop_token stays unreadable."""
+    if not role or engine.dialect.name != "postgresql":
+        return
+    if not role.replace("_", "").isalnum():
+        logger.warning("Skipping the read-only grants for invalid role name %r", role)
+        return
+    try:
+        with engine.begin() as connection:
+            for table in DATA_TABLES:
+                connection.execute(db.text(f'GRANT SELECT ON TABLE {table} TO "{role}"'))
+    except SQLAlchemyError:
+        logger.exception("Could not grant read-only access to role %r", role)

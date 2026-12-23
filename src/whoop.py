@@ -175,6 +175,7 @@ class WhoopClient:
             params["start"] = _as_utc(start).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         results: List[Model] = []
         skipped = 0
+        seen_tokens = set()
 
         while True:
             response = requests.get(url, headers=self._auth_header(), params=dict(params), timeout=HTTP_TIMEOUT)
@@ -194,6 +195,10 @@ class WhoopClient:
             next_token = data.get("next_token")
             if not next_token:
                 return results, skipped
+            if next_token in seen_tokens:
+                logger.warning("%s API repeated the page token %r, stopping to avoid an infinite loop", endpoint, next_token)
+                return results, skipped
+            seen_tokens.add(next_token)
             params["nextToken"] = next_token
 
     def _get(self, endpoint: str) -> Dict:

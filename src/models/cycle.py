@@ -38,10 +38,10 @@ class WhoopCycle(db.Model):
             else None,
             timezone_offset=data["timezone_offset"],  # type: ignore
             score_state=data["score_state"],  # type: ignore
-            strain=score.get("strain", 0),  # type: ignore
-            kilojoule=score.get("kilojoule", 0),  # type: ignore
-            avg_heart_rate=score.get("average_heart_rate", 0),  # type: ignore
-            max_heart_rate=score.get("max_heart_rate", 0),  # type: ignore
+            strain=score.get("strain") or 0,  # type: ignore
+            kilojoule=score.get("kilojoule") or 0,  # type: ignore
+            avg_heart_rate=score.get("average_heart_rate") or 0,  # type: ignore
+            max_heart_rate=score.get("max_heart_rate") or 0,  # type: ignore
             step_count=data.get("step_count"),  # type: ignore
         )
 

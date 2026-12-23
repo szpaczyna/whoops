@@ -11,6 +11,8 @@ class ImportTask:
     callable: Callable
     start: Optional[datetime] = None
     retried_after_401: bool = field(default=False, compare=False)
+    retries: int = field(default=0, compare=False)
+    not_before: Optional[datetime] = field(default=None, compare=False)
 
 
 class ImportStatus(Enum):
@@ -29,6 +31,7 @@ class ImportStatus(Enum):
 
 def parseRange(range: str) -> int:
     """Parses a range string formatted as '7d', '30d', '6m', '1y' into days."""
+    range = range.strip()
     if not range or len(range) < 2:
         raise ValueError("Invalid range string")
 

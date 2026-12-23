@@ -8,6 +8,6 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'S
 CREATE ROLE grafana LOGIN PASSWORD :'pw';
 GRANT CONNECT ON DATABASE whoop_data TO grafana;
 GRANT USAGE ON SCHEMA public TO grafana;
--- Whoops creates the tables later, on its first start.
-ALTER DEFAULT PRIVILEGES FOR ROLE whoops IN SCHEMA public GRANT SELECT ON TABLES TO grafana;
+-- Whoops grants SELECT on the data tables itself on startup, so this role
+-- never receives access to whoop_token or whoop_schedule.
 SQL

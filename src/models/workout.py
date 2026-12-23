@@ -7,7 +7,7 @@ class WhoopWorkout(db.Model):
     __tablename__ = "whoop_workout"
 
     id = db.Column(db.String(36), primary_key=True)
-    user_id = db.Column(db.Integer, nullable=True)
+    user_id = db.Column(db.BigInteger, nullable=True)
     timestamp = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=True)
     start = db.Column(db.DateTime(timezone=True), nullable=False)

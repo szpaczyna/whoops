@@ -26,6 +26,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       REDIRECT_URI: ${REDIRECT_URI:-http://localhost:${WHOOPS_PORT:-5001}/callback}
       SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://whoops:${POSTGRES_PASSWORD:-whoops}@postgres:5432/whoop_data
+      GRAFANA_DB_USER: grafana
     ports:
       - "127.0.0.1:${WHOOPS_PORT:-5001}:5000"
     depends_on:

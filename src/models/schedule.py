@@ -14,7 +14,7 @@ class WhoopSchedule(db.Model):
 
 
 def save_schedule(hour: int, minute: int) -> None:
-    row = WhoopSchedule.query.first()
+    row = db.session.query(WhoopSchedule).first()
     if row is None:
         row = WhoopSchedule()
     row.hour = hour
@@ -24,12 +24,12 @@ def save_schedule(hour: int, minute: int) -> None:
 
 
 def load_schedule() -> Optional[Tuple[int, int]]:
-    row = WhoopSchedule.query.first()
+    row = db.session.query(WhoopSchedule).first()
     if row is None:
         return None
     return row.hour, row.minute
 
 
 def clear_schedule() -> None:
-    WhoopSchedule.query.delete()
+    db.session.query(WhoopSchedule).delete()
     db.session.commit()

@@ -1,7 +1,10 @@
 export const API = {
   async importNow() {
     try {
-      const response = await fetch("/import", { method: "POST" });
+      const response = await fetch("/import", {
+        method: "POST",
+        headers: { "X-Requested-With": "fetch" },
+      });
       if (!response.ok) throw new Error(`Failed to import (status: ${response.status})`);
       return { success: true, message: "Import tasks queued" };
     } catch (err) {

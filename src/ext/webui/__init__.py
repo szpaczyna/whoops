@@ -2,9 +2,6 @@ from flask import Blueprint
 
 from .views import authorize, callback, manual_import, index, schedule, status
 
-schedule.methods = ["POST", "DELETE"]  # type: ignore
-manual_import.methods = ["POST"]  # type: ignore
-
 bp = Blueprint(
     "webui",
     __name__,
@@ -16,8 +13,8 @@ bp = Blueprint(
 bp.add_url_rule("/", view_func=index)
 bp.add_url_rule("/authorize", view_func=authorize)
 bp.add_url_rule("/callback", view_func=callback)
-bp.add_url_rule("/import", view_func=manual_import)
-bp.add_url_rule("/schedule", view_func=schedule)
+bp.add_url_rule("/import", view_func=manual_import, methods=["POST"])
+bp.add_url_rule("/schedule", view_func=schedule, methods=["POST", "DELETE"])
 bp.add_url_rule("/import/status", view_func=status)
 
 
