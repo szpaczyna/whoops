@@ -101,6 +101,15 @@ def register_import_job(app, hour: int, minute: int):
     )
 
 
+def scheduled_time(scheduler) -> Optional[Tuple[int, int]]:
+    """Read the import time from the registered cron job, without touching the database."""
+    job = scheduler.get_job(IMPORT_JOB_ID) if scheduler else None
+    if job is None:
+        return None
+    fields = job.trigger.fields
+    return int(str(fields[5])), int(str(fields[6]))
+
+
 def _refresh_after_401(app) -> bool:
     try:
         app.config["WhoopClient"].refresh_token()

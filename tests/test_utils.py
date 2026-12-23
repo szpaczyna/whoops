@@ -7,6 +7,7 @@ from src.utils import parseRange
     "range_str, expected",
     [
         ("7d", 7),
+        (" 7d ", 7),
         ("6m", 180),
         ("1y", 365),
         ("0d", 0),

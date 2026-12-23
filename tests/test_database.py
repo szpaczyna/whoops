@@ -206,3 +206,10 @@ def test_query_all_with_window_filters_and_orders(app):
         start = datetime(2026, 11, 2, tzinfo=timezone.utc)
         end = datetime(2026, 11, 3, tzinfo=timezone.utc)
         assert [s.id for s in query_all(Stamped, start=start, end=end)] == [2, 3]
+
+
+def test_first_line_survives_an_empty_driver_error():
+    from src.ext.database import _first_line
+
+    exc = DataError("INSERT", {}, Exception(""))
+    assert _first_line(exc) == "Exception"

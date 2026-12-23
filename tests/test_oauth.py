@@ -15,7 +15,7 @@ def app():
     app.config["SECRET_KEY"] = "test"
     app.config["WhoopClient"] = MagicMock()
     app.register_blueprint(bp)
-    with patch("src.models.token.save_tokens"):
+    with patch("src.ext.webui.views.save_tokens"):
         yield app
 
 
@@ -79,7 +79,7 @@ def test_callback_without_code_redirects_without_token_request(app):
 
 
 def test_callback_database_error_redirects(app):
-    with patch("src.models.token.save_tokens", side_effect=OperationalError("UPDATE", {}, Exception("gone"))), \
+    with patch("src.ext.webui.views.save_tokens", side_effect=OperationalError("UPDATE", {}, Exception("gone"))), \
             patch("src.ext.webui.views.db") as db:
         response = _client_with_state(app).get("/callback?state=abc&code=c")
 

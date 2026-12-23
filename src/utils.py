@@ -31,6 +31,7 @@ class ImportStatus(Enum):
 
 def parseRange(range: str) -> int:
     """Parses a range string formatted as '7d', '30d', '6m', '1y' into days."""
+    range = range.strip()
     if not range or len(range) < 2:
         raise ValueError("Invalid range string")
 

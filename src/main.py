@@ -5,6 +5,7 @@ from collections import deque
 from flask import Flask
 
 from src.ext import database, jobs, restapi, webui
+from src.models.token import load_tokens, save_tokens
 
 from .whoop import WhoopClient
 
@@ -20,8 +21,6 @@ logger = logging.getLogger(__name__)
 
 
 def _persist_tokens(app, client):
-    from src.models.token import save_tokens
-
     try:
         with app.app_context():
             save_tokens(client)
@@ -58,7 +57,7 @@ def create_app():
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 
-    # Ensure all models are registered before create_all() runs in
+    # Register the schedule/token models before create_all() runs in
     # database.init_app (otherwise new tables like whoop_token are missing).
     from src.models import schedule as _schedule  # noqa: F401
     from src.models import token as _token  # noqa: F401
@@ -69,8 +68,6 @@ def create_app():
     # Restore persisted Whoop tokens (if any) so restarts don't force re-auth.
     with app.app_context():
         try:
-            from src.models.token import load_tokens
-
             load_tokens(app.config["WhoopClient"])
         except Exception:  # noqa: BLE001
             logger.exception("Could not restore saved Whoop tokens")

@@ -97,6 +97,23 @@ def test_cycle_missing_updated_at_falls_back_to_created_at():
     assert cycle.updated_at == cycle.timestamp
 
 
+def test_cycle_with_null_score_values_defaults_to_zero():
+    data = {
+        "id": 1,
+        "created_at": "2026-10-31T10:00:00Z",
+        "start": "2026-10-31T09:00:00Z",
+        "end": "2026-10-31T10:00:00Z",
+        "timezone_offset": "Z",
+        "score_state": "SCORED",
+        "score": {"strain": None, "kilojoule": None, "average_heart_rate": None, "max_heart_rate": None},
+    }
+    cycle = WhoopCycle.from_json(data)
+    assert cycle.strain == 0
+    assert cycle.kilojoule == 0
+    assert cycle.avg_heart_rate == 0
+    assert cycle.max_heart_rate == 0
+
+
 def test_recovery_missing_updated_at_falls_back_to_created_at():
     data = {
         "sleep_id": "7e6ed812-e80d-4bbf-9f7a-9fd19a84e47e",

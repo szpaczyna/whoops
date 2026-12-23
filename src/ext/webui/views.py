@@ -15,11 +15,18 @@ from flask import (
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.ext.database import db
-from src.ext.jobs import IMPORT_JOB_ID, fill_backlog, import_status_summary, register_import_job
+from src.ext.jobs import (
+    IMPORT_JOB_ID,
+    fill_backlog,
+    import_status_summary,
+    register_import_job,
+    scheduled_time,
+)
 from src.models.cycle import WhoopCycle
 from src.models.recovery import WhoopRecovery
-from src.models.schedule import clear_schedule, load_schedule, save_schedule
+from src.models.schedule import clear_schedule, save_schedule
 from src.models.sleep import WhoopSleep
+from src.models.token import save_tokens
 from src.models.workout import WhoopWorkout
 from src.whoop import describe_error
 
@@ -70,8 +77,6 @@ def callback():
     try:
         client = current_app.config["WhoopClient"]
         client.set_tokens(code)
-        from src.models.token import save_tokens
-
         save_tokens(client)
         flash("Authorized", "success")
 
@@ -155,7 +160,7 @@ def status():
     import_queue = current_app.config.get("ImportQueue", [])
     last_status, last_error = import_status_summary(current_app)
     client = current_app.config["WhoopClient"]
-    saved = load_schedule()
+    saved = scheduled_time(current_app.config.get("Scheduler"))
 
     return {
         "backlog": len(import_queue),

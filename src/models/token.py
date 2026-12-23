@@ -15,7 +15,7 @@ class WhoopToken(db.Model):
 
 def save_tokens(client) -> None:
     """Upsert the client's tokens into the database."""
-    row = WhoopToken.query.first()
+    row = db.session.query(WhoopToken).first()
     if row is None:
         row = WhoopToken()
     row.tokens_json = json.dumps(client.tokens)
@@ -26,7 +26,7 @@ def save_tokens(client) -> None:
 
 def load_tokens(client) -> bool:
     """Load persisted tokens into the client. Returns True if loaded."""
-    row = WhoopToken.query.first()
+    row = db.session.query(WhoopToken).first()
     if row is None:
         return False
     try:

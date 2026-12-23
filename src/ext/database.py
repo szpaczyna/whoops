@@ -89,7 +89,8 @@ def _pk_of(model):
 
 def _first_line(exc) -> str:
     # The DETAIL line of the driver error echoes the whole row.
-    return str(exc.orig).splitlines()[0]
+    text = str(exc.orig)
+    return text.splitlines()[0] if text else type(exc.orig).__name__
 
 
 def init_app(app):

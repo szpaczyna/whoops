@@ -2,10 +2,34 @@
   visibility: hidden;
 }
 
+/* The templates use Bootstrap 4 class names, but the page loads Bootstrap
+   3.4.1, so the missing utilities are defined here. */
+.mt-2 {
+  margin-top: 0.5rem;
+}
+
+.badge-primary {
+  background-color: #337ab7;
+}
+
+.badge-warning {
+  background-color: #f0ad4e;
+}
+
+.badge-pill {
+  border-radius: 10rem;
+  padding-right: 0.6em;
+  padding-left: 0.6em;
+}
+
 .card {
   text-align: center;
   width: 45%;
   display: inline-block;
+  background-color: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.125);
+  border-radius: 0.25rem;
+  padding: 1rem;
 }
 
 #hour-input, #minute-input {
