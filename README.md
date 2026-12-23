@@ -59,7 +59,6 @@ Set these in `.env` before the first start:
 |---|---|---|
 | `POSTGRES_PASSWORD` | `whoops` | PostgreSQL user `whoops`, used by Whoops |
 | `GRAFANA_DB_PASSWORD` | `grafana` | Read-only `grafana` database user for the datasource |
-| `GRAFANA_DB_USER` | `grafana` | Role Whoops grants `SELECT` on the data tables on startup |
 | `GRAFANA_ADMIN_PASSWORD` | `whoops` | Grafana `admin` login |
 | `REDIRECT_URI` | `http://localhost:<WHOOPS_PORT>/callback` | OAuth redirect, must match the Whoop app |
 | `WHOOPS_PORT` | `5001` | Whoops web UI and API |
