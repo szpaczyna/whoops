@@ -2,13 +2,15 @@ import requests
 from flask import current_app, jsonify
 
 from src.ext.restapi.utils import records_from_request
+from src.whoop import describe_error
 
 
 def _whoop_get(fetch):
     try:
         return jsonify(fetch())
-    except requests.HTTPError as e:
-        return {"message": str(e)}, e.response.status_code
+    except requests.RequestException as e:
+        status_code = e.response.status_code if e.response is not None else 502
+        return {"message": describe_error(e)}, status_code
 
 
 def model_records(model):

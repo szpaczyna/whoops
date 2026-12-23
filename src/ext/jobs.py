@@ -1,6 +1,7 @@
 import dataclasses
 import datetime
 import logging
+from typing import Optional, Tuple
 
 import requests
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -17,6 +18,33 @@ logging.getLogger("apscheduler.scheduler").setLevel(logging.WARNING)
 logging.getLogger("apscheduler.executors.default").setLevel(logging.WARNING)
 
 IMPORT_JOB_ID = "import_job"
+
+MAX_IMPORT_RETRIES = 5
+_RETRY_BACKOFF_CAP = datetime.timedelta(minutes=15)
+
+_RETRYABLE_STATUSES = frozenset(
+    {
+        ImportStatus.RATE_LIMIT,
+        ImportStatus.SERVER_ERROR,
+        ImportStatus.CONNECTION_ERROR,
+        ImportStatus.TIMEOUT,
+    }
+)
+
+# Higher is worse; the status endpoint reports the worst model.
+_STATUS_SEVERITY = {
+    ImportStatus.SUCCESS: 0,
+    ImportStatus.STARTED: 1,
+    ImportStatus.NOT_STARTED: 1,
+    ImportStatus.UNKNOWN: 1,
+    ImportStatus.SKIPPED: 2,
+    ImportStatus.RATE_LIMIT: 3,
+    ImportStatus.CONNECTION_ERROR: 3,
+    ImportStatus.TIMEOUT: 3,
+    ImportStatus.SERVER_ERROR: 3,
+    ImportStatus.UNEXPECTED_ERROR: 4,
+    ImportStatus.UNAUTHORIZED: 5,
+}
 
 
 def refresh_token_job(app):
@@ -82,6 +110,52 @@ def _refresh_after_401(app) -> bool:
         return False
 
 
+def _retry_after_seconds(response) -> Optional[int]:
+    value = response.headers.get("Retry-After") if response is not None else None
+    try:
+        seconds = int(value)
+    except (TypeError, ValueError):
+        return None
+    return seconds if seconds > 0 else None
+
+
+def _requeue_for_retry(import_queue, task, name, error, retry_after: Optional[int] = None) -> bool:
+    """Re-queue a retryable task with backoff, or drop it after MAX_IMPORT_RETRIES attempts."""
+    if task.retries >= MAX_IMPORT_RETRIES:
+        logger.error("%s import dropped after %d attempts: %s", name, task.retries + 1, error)
+        return False
+    delay = (
+        datetime.timedelta(seconds=retry_after)
+        if retry_after
+        else min(datetime.timedelta(minutes=task.retries + 1), _RETRY_BACKOFF_CAP)
+    )
+    retried = dataclasses.replace(
+        task,
+        retries=task.retries + 1,
+        not_before=datetime.datetime.now(datetime.timezone.utc) + delay,
+    )
+    if retried not in import_queue:
+        import_queue.append(retried)
+    return True
+
+
+def import_status_summary(app) -> Tuple[ImportStatus, Optional[str]]:
+    """Fold the per-model statuses into the single status and error the UI shows."""
+    statuses = app.config.get("LastImportStatus", {})
+    errors = app.config.get("LastImportError", {})
+    if not statuses:
+        return ImportStatus.NOT_STARTED, None
+    worst = max(_STATUS_SEVERITY[status] for status in statuses.values())
+    detail_level = _STATUS_SEVERITY[ImportStatus.SKIPPED]
+    details = "; ".join(
+        f"{model}: {errors[model]}"
+        for model, status in statuses.items()
+        if _STATUS_SEVERITY[status] >= detail_level and errors.get(model)
+    )
+    worst_status = next(s for s in statuses.values() if _STATUS_SEVERITY[s] == worst)
+    return worst_status, details or None
+
+
 def _import_worker(app):
     import_queue = app.config["ImportQueue"]
 
@@ -89,10 +163,15 @@ def _import_worker(app):
         return
 
     task = import_queue.popleft()
+    if task.not_before is not None and task.not_before > datetime.datetime.now(datetime.timezone.utc):
+        import_queue.append(task)
+        return
+
     name = task.model.__name__
     logger.info("Importing %s (%d more queued)", name, len(import_queue))
     status = ImportStatus.STARTED
     error = None
+    retry_after = None
 
     try:
         result, fetch_skipped = task.callable(start=task.start)
@@ -135,32 +214,21 @@ def _import_worker(app):
                 status = ImportStatus.UNAUTHORIZED
                 import_queue.clear()
         elif status_code == 429:
-            logger.warning("%s import rate-limited (%s), re-queued", name, error)
             status = ImportStatus.RATE_LIMIT
-            if task not in import_queue:
-                import_queue.append(task)
+            retry_after = _retry_after_seconds(e.response)
         elif status_code is not None and 500 <= status_code < 600:
-            logger.warning("%s import failed on the Whoop side (%s), re-queued", name, error)
             status = ImportStatus.SERVER_ERROR
-            if task not in import_queue:
-                import_queue.append(task)
         else:
             logger.error("%s import failed: %s", name, error)
             status = ImportStatus.UNEXPECTED_ERROR
 
     except requests.ConnectionError as e:
         error = describe_error(e)
-        logger.warning("%s import could not connect to Whoop (%s), re-queued", name, error)
         status = ImportStatus.CONNECTION_ERROR
-        if task not in import_queue:
-            import_queue.append(task)
 
     except requests.Timeout as e:
         error = describe_error(e)
-        logger.warning("%s import timed out (%s), re-queued", name, error)
         status = ImportStatus.TIMEOUT
-        if task not in import_queue:
-            import_queue.append(task)
 
     except Exception:
         logger.exception("%s import failed unexpectedly", name)
@@ -168,8 +236,20 @@ def _import_worker(app):
         status = ImportStatus.UNEXPECTED_ERROR
 
     finally:
-        app.config["LastImportStatus"] = status
-        app.config["LastImportError"] = error
+        if status in _RETRYABLE_STATUSES:
+            logger.warning(
+                "%s import failed, re-queued (%s, attempt %d of %d)",
+                name,
+                error,
+                task.retries + 1,
+                MAX_IMPORT_RETRIES + 1,
+            )
+            if not _requeue_for_retry(import_queue, task, name, error, retry_after):
+                status = ImportStatus.UNEXPECTED_ERROR
+                error = f"Dropped after {task.retries + 1} attempts: {error}"
+
+        app.config.setdefault("LastImportStatus", {})[name] = status
+        app.config.setdefault("LastImportError", {})[name] = error
 
 
 def init_app(app):

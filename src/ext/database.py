@@ -1,11 +1,11 @@
 import logging
 from collections import defaultdict
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 
@@ -107,3 +107,24 @@ def init_app(app):
     db.init_app(app)
     with app.app_context():
         db.create_all()
+        _grant_read_only_access(db.engine, app.config.get("GRAFANA_DB_USER"))
+
+
+# The data tables the reporting role may read. Importing the models here would
+# be circular, so keep this list in sync with their __tablename__.
+DATA_TABLES = ("whoop_cycle", "whoop_recovery", "whoop_sleep", "whoop_workout")
+
+
+def _grant_read_only_access(engine, role: Optional[str]) -> None:
+    """Give the reporting role SELECT on the data tables; whoop_token stays unreadable."""
+    if not role or engine.dialect.name != "postgresql":
+        return
+    if not role.replace("_", "").isalnum():
+        logger.warning("Skipping the read-only grants for invalid role name %r", role)
+        return
+    try:
+        with engine.begin() as connection:
+            for table in DATA_TABLES:
+                connection.execute(db.text(f'GRANT SELECT ON TABLE {table} TO "{role}"'))
+    except SQLAlchemyError:
+        logger.exception("Could not grant read-only access to role %r", role)

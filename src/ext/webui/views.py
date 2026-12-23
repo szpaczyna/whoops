@@ -16,13 +16,12 @@ from flask import (
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.ext.database import db
-from src.ext.jobs import IMPORT_JOB_ID, fill_backlog, register_import_job
+from src.ext.jobs import IMPORT_JOB_ID, fill_backlog, import_status_summary, register_import_job
 from src.models.cycle import WhoopCycle
 from src.models.recovery import WhoopRecovery
 from src.models.schedule import clear_schedule, load_schedule, save_schedule
 from src.models.sleep import WhoopSleep
 from src.models.workout import WhoopWorkout
-from src.utils import ImportStatus
 from src.whoop import describe_error
 
 logger = logging.getLogger(__name__)
@@ -149,14 +148,14 @@ def status():
     """
 
     import_queue = current_app.config.get("ImportQueue", [])
-    last_status = current_app.config.get("LastImportStatus", ImportStatus.UNKNOWN)
+    last_status, last_error = import_status_summary(current_app)
     client = current_app.config["WhoopClient"]
     saved = load_schedule()
 
     return {
         "backlog": len(import_queue),
         "last_status": last_status.value,
-        "last_error": current_app.config.get("LastImportError"),
+        "last_error": last_error,
         "authorization": {"ok": bool(client.tokens) and client.auth_error is None, "reason": client.auth_error},
         "schedule": {"hour": saved[0], "minute": saved[1]} if saved else None,
     }, 200

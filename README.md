@@ -59,6 +59,7 @@ Set these in `.env` before the first start:
 |---|---|---|
 | `POSTGRES_PASSWORD` | `whoops` | PostgreSQL user `whoops`, used by Whoops |
 | `GRAFANA_DB_PASSWORD` | `grafana` | Read-only `grafana` database user for the datasource |
+| `GRAFANA_DB_USER` | `grafana` | Role Whoops grants `SELECT` on the data tables on startup |
 | `GRAFANA_ADMIN_PASSWORD` | `whoops` | Grafana `admin` login |
 | `REDIRECT_URI` | `http://localhost:<WHOOPS_PORT>/callback` | OAuth redirect, must match the Whoop app |
 | `WHOOPS_PORT` | `5001` | Whoops web UI and API |
@@ -67,7 +68,7 @@ Set these in `.env` before the first start:
 
 PostgreSQL creates the `grafana` user on the first start of an empty volume. After you change `POSTGRES_PASSWORD` or `GRAFANA_DB_PASSWORD`, recreate the volume with `docker compose down -v`. `POSTGRES_PASSWORD` goes into the database URL, so use letters and digits only. Grafana expands `$NAME` in provisioning files, so `GRAFANA_DB_PASSWORD` must not contain `$`.
 
-The `grafana` user can read every Whoops table, including `whoop_token` with your OAuth tokens. Keep the Grafana admin login to yourself.
+The `grafana` user can read only the four data tables (`whoop_cycle`, `whoop_recovery`, `whoop_sleep`, `whoop_workout`). Whoops grants that access on startup through `GRAFANA_DB_USER`; `whoop_token`, which holds the OAuth tokens, and `whoop_schedule` stay unreadable.
 
 ## With Docker
 
@@ -122,12 +123,20 @@ Whoops reads its settings from environment variables:
 | `SQLALCHEMY_DATABASE_URI` | yes | Database URL, see above |
 | `SECRET_KEY` | yes | Signs the session cookie that carries the OAuth state |
 | `FLASK_INCREMENTAL_IMPORT_DAYS` | no | Days fetched by the scheduled daily import, default `7` |
+| `GRAFANA_DB_USER` | no | PostgreSQL role that receives `SELECT` on the data tables on startup; unset skips the grant. Ignored on MySQL |
 
 The container listens on port 5000 and runs as uid 10001. It writes nothing to disk, so a read-only root filesystem works.
 
 ## Upgrading
 
 Whoops creates missing tables on startup but no longer alters existing ones. Installations older than 1.1.1 must upgrade to 1.3.8 first, start it once so it adds the newer columns, and then move to 1.4.0 or later.
+
+Installations moving up from 1.5.1 must apply two changes by hand:
+
+- Widen the workout user ID column, so user IDs above 2,147,483,647 import:
+  `ALTER TABLE whoop_workout ALTER COLUMN user_id TYPE BIGINT;` (MySQL: `ALTER TABLE whoop_workout MODIFY user_id BIGINT;`).
+- Volumes created before this change still give the `grafana` role `SELECT` on every table, including `whoop_token`. Revoke it:
+  `REVOKE SELECT ON TABLE whoop_token, whoop_schedule FROM grafana;` followed by `ALTER DEFAULT PRIVILEGES FOR ROLE whoops IN SCHEMA public REVOKE SELECT ON TABLES FROM grafana;`, or recreate the volume with `docker compose down -v`.
 
 # Kubernetes (Helm)
 

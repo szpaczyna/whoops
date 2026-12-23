@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import BigInteger
+
 from src.models.cycle import WhoopCycle
 from src.models.sleep import WhoopSleep
 from src.models.recovery import WhoopRecovery
@@ -122,3 +124,18 @@ def test_workout_missing_sport_name_is_none():
     }
     workout = WhoopWorkout.from_json(data)
     assert workout.sport_name is None
+
+
+def test_workout_user_id_supports_values_above_32bit_range():
+    assert isinstance(WhoopWorkout.__table__.columns["user_id"].type, BigInteger)
+
+    data = {
+        "id": "workout-big",
+        "user_id": 2**31 + 5,
+        "created_at": "2026-10-31T10:00:00Z",
+        "updated_at": "2026-10-31T10:00:00Z",
+        "start": "2026-10-31T09:00:00Z",
+        "end": "2026-10-31T10:00:00Z",
+    }
+    workout = WhoopWorkout.from_json(data)
+    assert workout.user_id == 2**31 + 5

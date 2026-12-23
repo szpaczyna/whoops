@@ -5,7 +5,6 @@ from collections import deque
 from flask import Flask
 
 from src.ext import database, jobs, restapi, webui
-from src.utils import ImportStatus
 
 from .whoop import WhoopClient
 
@@ -44,8 +43,8 @@ def create_app():
     app.config["INCREMENTAL_IMPORT_DAYS"] = int(os.getenv("FLASK_INCREMENTAL_IMPORT_DAYS", "7"))
 
     app.config["ImportQueue"] = deque()
-    app.config["LastImportStatus"] = ImportStatus.NOT_STARTED
-    app.config["LastImportError"] = None
+    app.config["LastImportStatus"] = {}
+    app.config["LastImportError"] = {}
 
     app.config["WhoopClient"] = WhoopClient(
         os.getenv("CLIENT_ID", ""),
@@ -54,6 +53,7 @@ def create_app():
     )
     app.config["REDIRECT_URI"] = os.getenv("REDIRECT_URI")
     app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("SQLALCHEMY_DATABASE_URI")
+    app.config["GRAFANA_DB_USER"] = os.getenv("GRAFANA_DB_USER")
     # Pooled connections die when PostgreSQL restarts; without a ping the next query fails.
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")

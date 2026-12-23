@@ -11,6 +11,8 @@ class ImportTask:
     callable: Callable
     start: Optional[datetime] = None
     retried_after_401: bool = field(default=False, compare=False)
+    retries: int = field(default=0, compare=False)
+    not_before: Optional[datetime] = field(default=None, compare=False)
 
 
 class ImportStatus(Enum):

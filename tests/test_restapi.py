@@ -16,6 +16,16 @@ ROUTES = [
 ]
 
 
+def _http_error(status_code, body=b"{}"):
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = body
+    response.request = requests.Request(
+        "GET", "https://api.prod.whoop.com/developer/v2/user/profile/basic"
+    ).prepare()
+    return requests.HTTPError(f"{status_code}", response=response)
+
+
 @pytest.fixture(scope="module")
 def app():
     app = Flask(__name__)
@@ -59,9 +69,7 @@ def test_invalid_range(client):
 
 def test_profile_json_error(app):
     mock_client = MagicMock()
-    mock_client.get_profile_basic.side_effect = requests.HTTPError(
-        "401 Unauthorized", response=MagicMock(status_code=401)
-    )
+    mock_client.get_profile_basic.side_effect = _http_error(401)
     app.config["WhoopClient"] = mock_client
     client = app.test_client()
 
@@ -70,6 +78,42 @@ def test_profile_json_error(app):
     assert resp.status_code == 401
     assert resp.mimetype == "application/json"
     assert isinstance(resp.get_json()["message"], str)
+
+
+def test_profile_network_error_returns_502_json(app):
+    mock_client = MagicMock()
+    mock_client.get_profile_basic.side_effect = requests.ConnectionError("down")
+    app.config["WhoopClient"] = mock_client
+
+    resp = app.test_client().get("/api/v1/whoop/user/profile")
+
+    assert resp.status_code == 502
+    assert resp.mimetype == "application/json"
+    assert resp.get_json()["message"] == "ConnectionError: down"
+
+
+def test_profile_http_error_without_response_returns_502_json(app):
+    mock_client = MagicMock()
+    mock_client.get_profile_basic.side_effect = requests.HTTPError("503")
+    app.config["WhoopClient"] = mock_client
+
+    resp = app.test_client().get("/api/v1/whoop/user/profile")
+
+    assert resp.status_code == 502
+    assert resp.mimetype == "application/json"
+    assert isinstance(resp.get_json()["message"], str)
+
+
+def test_profile_http_error_returns_upstream_status_and_detail(app):
+    mock_client = MagicMock()
+    mock_client.get_profile_basic.side_effect = _http_error(503, b'{"message": "Service Unavailable"}')
+    app.config["WhoopClient"] = mock_client
+
+    resp = app.test_client().get("/api/v1/whoop/user/profile")
+
+    assert resp.status_code == 503
+    assert resp.mimetype == "application/json"
+    assert "Service Unavailable" in resp.get_json()["message"]
 
 
 def test_range_seven_days(client):

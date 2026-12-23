@@ -10,6 +10,7 @@ from flask import Flask
 from src.ext import jobs
 from src.ext.database import db
 from src.ext.webui import bp
+from src.models.cycle import WhoopCycle
 from src.models.schedule import load_schedule, save_schedule
 from src.models.workout import WhoopWorkout
 from src.utils import ImportStatus, ImportTask
@@ -136,7 +137,7 @@ def test_worker_passes_start_and_upserts(app):
     jobs._import_worker(app)
 
     fetch.assert_called_with(start=start)
-    assert app.config["LastImportStatus"] == ImportStatus.SUCCESS
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.SUCCESS
     with app.app_context():
         assert db.session.query(WhoopWorkout).count() == 1
 
@@ -153,7 +154,7 @@ def test_worker_401_refreshes_and_requeues(app):
     assert len(queue) == 2
     assert queue[0].callable is fetch
     assert queue[0].retried_after_401 is True
-    assert app.config["LastImportStatus"] == ImportStatus.STARTED
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.STARTED
 
 
 def test_worker_401_with_failed_refresh_clears_queue(app):
@@ -165,7 +166,7 @@ def test_worker_401_with_failed_refresh_clears_queue(app):
     jobs._import_worker(app)
 
     assert len(queue) == 0
-    assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.UNAUTHORIZED
 
 
 def test_worker_401_with_unreachable_token_endpoint_reports_unauthorized(app):
@@ -176,7 +177,7 @@ def test_worker_401_with_unreachable_token_endpoint_reports_unauthorized(app):
     jobs._import_worker(app)
 
     assert len(queue) == 0
-    assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.UNAUTHORIZED
 
 
 def test_worker_second_401_gives_up(app):
@@ -187,7 +188,7 @@ def test_worker_second_401_gives_up(app):
 
     app.config["WhoopClient"].refresh_token.assert_not_called()
     assert len(queue) == 0
-    assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.UNAUTHORIZED
 
 
 def test_schedule_save_load_overwrite(app):
@@ -264,7 +265,68 @@ def test_worker_retryable_error_requeues_at_end(app, error, expected_status):
 
     assert len(queue) == 2
     assert queue[-1].callable is fetch
-    assert app.config["LastImportStatus"] == expected_status
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == expected_status
+
+
+def test_worker_requeues_with_backoff(app):
+    fetch = MagicMock(side_effect=_http_error(503))
+    app.config["ImportQueue"].append(ImportTask(WhoopWorkout, fetch))
+
+    jobs._import_worker(app)
+
+    retried = app.config["ImportQueue"][0]
+    assert retried.retries == 1
+    assert retried.not_before > datetime.now(timezone.utc)
+
+    jobs._import_worker(app)
+    assert fetch.call_count == 1
+    assert len(app.config["ImportQueue"]) == 1
+
+
+def test_worker_honors_retry_after_header(app):
+    error = _http_error(429)
+    error.response.headers["Retry-After"] = "120"
+    fetch = MagicMock(side_effect=error)
+    app.config["ImportQueue"].append(ImportTask(WhoopWorkout, fetch))
+
+    jobs._import_worker(app)
+
+    retried = app.config["ImportQueue"][0]
+    assert retried.not_before - datetime.now(timezone.utc) > timedelta(seconds=110)
+
+
+def test_worker_drops_retryable_task_after_max_retries(app, caplog):
+    fetch = MagicMock(side_effect=_http_error(503))
+    task = ImportTask(WhoopWorkout, fetch, retries=jobs.MAX_IMPORT_RETRIES)
+    app.config["ImportQueue"].append(task)
+
+    jobs._import_worker(app)
+
+    assert len(app.config["ImportQueue"]) == 0
+    assert fetch.call_count == 1
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.UNEXPECTED_ERROR
+    assert "Dropped after" in app.config["LastImportError"]["WhoopWorkout"]
+    assert "dropped after" in caplog.text
+
+
+def test_worker_keeps_failure_when_next_model_succeeds(app):
+    skipped = MagicMock(return_value=([], 1))
+    ok = FakeClient().get_cycles
+    queue = app.config["ImportQueue"]
+    queue.extend([ImportTask(WhoopWorkout, skipped), ImportTask(WhoopCycle, ok)])
+
+    jobs._import_worker(app)
+    jobs._import_worker(app)
+
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.SKIPPED
+    assert app.config["LastImportStatus"]["WhoopCycle"] == ImportStatus.SUCCESS
+    status, error = jobs.import_status_summary(app)
+    assert status == ImportStatus.SKIPPED
+    assert error is None
+
+
+def test_import_status_summary_reports_not_started(app):
+    assert jobs.import_status_summary(app) == (ImportStatus.NOT_STARTED, None)
 
 
 def test_worker_skipped_when_fetch_reports_skipped(app):
@@ -273,7 +335,7 @@ def test_worker_skipped_when_fetch_reports_skipped(app):
 
     jobs._import_worker(app)
 
-    assert app.config["LastImportStatus"] == ImportStatus.SKIPPED
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.SKIPPED
 
 
 def test_worker_skipped_when_upsert_reports_skipped(app, monkeypatch):
@@ -283,7 +345,7 @@ def test_worker_skipped_when_upsert_reports_skipped(app, monkeypatch):
 
     jobs._import_worker(app)
 
-    assert app.config["LastImportStatus"] == ImportStatus.SKIPPED
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.SKIPPED
 
 
 def test_worker_rejected_token_refresh_asks_to_authorize(app, caplog):
@@ -294,8 +356,8 @@ def test_worker_rejected_token_refresh_asks_to_authorize(app, caplog):
     jobs._import_worker(app)
 
     assert len(queue) == 0
-    assert app.config["LastImportStatus"] == ImportStatus.UNAUTHORIZED
-    assert app.config["LastImportError"] == "400 from POST /oauth/oauth2/token: invalid_grant: The refresh token is invalid"
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.UNAUTHORIZED
+    assert app.config["LastImportError"]["WhoopWorkout"] == "400 from POST /oauth/oauth2/token: invalid_grant: The refresh token is invalid"
     assert "Authorize again at /authorize" in caplog.text
     assert _no_tracebacks(caplog)
 
@@ -316,17 +378,17 @@ def test_worker_unexpected_exception_keeps_traceback(app, caplog):
 
     jobs._import_worker(app)
 
-    assert app.config["LastImportStatus"] == ImportStatus.UNEXPECTED_ERROR
+    assert app.config["LastImportStatus"]["WhoopWorkout"] == ImportStatus.UNEXPECTED_ERROR
     assert any(record.exc_info for record in caplog.records)
 
 
 def test_worker_success_clears_last_error(app):
-    app.config["LastImportError"] = "old"
+    app.config["LastImportError"] = {"WhoopWorkout": "old"}
     app.config["ImportQueue"].append(ImportTask(WhoopWorkout, FakeClient().get_workouts))
 
     jobs._import_worker(app)
 
-    assert app.config["LastImportError"] is None
+    assert app.config["LastImportError"]["WhoopWorkout"] is None
 
 
 def test_refresh_token_job_logs_whoop_reason(app, caplog):
@@ -341,9 +403,11 @@ def test_refresh_token_job_logs_whoop_reason(app, caplog):
 
 def test_status_reports_rejected_authorization(app, paused_scheduler):
     app.config["WhoopClient"].auth_error = "400 from POST /oauth/oauth2/token: invalid_grant"
-    app.config["LastImportError"] = "400 from POST /oauth/oauth2/token: invalid_grant"
+    app.config["LastImportStatus"] = {"WhoopCycle": ImportStatus.UNAUTHORIZED}
+    app.config["LastImportError"] = {"WhoopCycle": "400 from POST /oauth/oauth2/token: invalid_grant"}
 
     body = app.test_client().get("/import/status").get_json()
 
     assert body["authorization"] == {"ok": False, "reason": "400 from POST /oauth/oauth2/token: invalid_grant"}
-    assert body["last_error"] == "400 from POST /oauth/oauth2/token: invalid_grant"
+    assert body["last_status"] == ImportStatus.UNAUTHORIZED.value
+    assert body["last_error"] == "WhoopCycle: 400 from POST /oauth/oauth2/token: invalid_grant"
