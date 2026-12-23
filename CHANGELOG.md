@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.2](https://github.com/szpaczyna/whoops/compare/v1.5.1...v1.5.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* address all ponytail-audit findings ([#85](https://github.com/szpaczyna/whoops/issues/85)) ([ae2b3f7](https://github.com/szpaczyna/whoops/commit/ae2b3f7eb02aca9519ba075c970ff0a37e872324))
+* **deps:** update grafana/grafana docker tag to v13.4.1 ([#84](https://github.com/szpaczyna/whoops/issues/84)) ([55a684a](https://github.com/szpaczyna/whoops/commit/55a684abcc38264146a4cd121c8e33afcc6361e7))
+
 ## [1.5.1](https://github.com/szpaczyna/whoops/compare/v1.5.0...v1.5.1) (2026-12-20)
 
 
