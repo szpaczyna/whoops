@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.3](https://github.com/szpaczyna/whoops/compare/v1.5.2...v1.5.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** update dependency apscheduler to v3.11.4 ([#83](https://github.com/szpaczyna/whoops/issues/83)) ([0c0ccc5](https://github.com/szpaczyna/whoops/commit/0c0ccc5269cd737e24851f561d54714466850f00))
+* **deps:** update dependency twitter-bootstrap to v5 ([#79](https://github.com/szpaczyna/whoops/issues/79)) ([c0c346f](https://github.com/szpaczyna/whoops/commit/c0c346f914220a6ffdd1eb7752f83b9bc55a7322))
+
 ## [1.5.2](https://github.com/szpaczyna/whoops/compare/v1.5.1...v1.5.2) (2026-12-23)
 
 
